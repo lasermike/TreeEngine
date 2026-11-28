@@ -1249,6 +1249,21 @@ void TestRoadNetwork()
     bad = Json::parse(file);
     bad["features"][0]["properties"]["surface"] = "mud";
     rejects(bad.dump(), "features[0] (county-1).properties.surface");
+    // Trails take dirt (the default), bark-chip, grass or overgrown, and nothing else.
+    {
+        auto withTrail = Json::parse(file);
+        withTrail["features"].push_back({ { "type", "Feature" }, { "properties", { { "kind", "trail" }, { "id", "t1" } } },
+            { "geometry", { { "type", "LineString" }, { "coordinates", { { 1050, 2150 }, { 1060, 2150 } } } } } });
+        Check(Roads::Parse(withTrail.dump(), "EPSG:32610", 1050, 2150).lines.back().surface == "dirt", "a trail's default surface isn't dirt");
+        for (const char* surface : { "bark-chip", "grass", "overgrown" })
+        {
+            withTrail["features"].back()["properties"]["surface"] = surface;
+            Check(Roads::Parse(withTrail.dump(), "EPSG:32610", 1050, 2150).lines.back().surface == surface, "a trail surface was rejected");
+        }
+        withTrail["features"].back()["properties"]["surface"] = "gravel";
+        rejects(withTrail.dump(), ".properties.surface");
+    }
+
     // The surfaces of specs/road-materials.md parse.
     for (const char* surface : { "paved", "paved-unmarked", "chip-seal", "gravel", "gravel-patchy", "pad-gravel", "dirt" })
     {
@@ -1917,7 +1932,7 @@ void TestTrails()
         "features":[
           {"type":"Feature","properties":{"kind":"trail","id":"trail-1"},
            "geometry":{"type":"LineString","coordinates":[[1000,2000],[1030,2010]]}},
-          {"type":"Feature","properties":{"kind":"trail","id":"trail-2","width":0.6,"surface":"bark"},
+          {"type":"Feature","properties":{"kind":"trail","id":"trail-2","width":0.6,"surface":"bark-chip"},
            "geometry":{"type":"LineString","coordinates":[[1000,2020],[1030,2020]]}}]})";
     const auto network = Roads::Parse(file, "EPSG:32610", 1000, 2000);
     Check(network.lines.size() == 2 && network.lines[0].kind == Roads::Kind::Trail && network.lines[0].width == Roads::TrailWidth
@@ -1946,6 +1961,25 @@ void TestTrails()
     const auto flat = [](float, float, float& y) { y = 2; return true; };
     const auto mesh = Roads::BuildMesh(trails, XMFLOAT3(0, 0, 0), flat);
     const auto& tread = mesh[Roads::Part::Trail];
+
+    // Trail surfaces: each draws in its own part, and a trail builder for one surface takes only its trails.
+    {
+        struct Expected { const char* surface; Roads::Part part; };
+        for (const Expected& expected : { Expected{ "dirt", Roads::Part::Trail }, Expected{ "bark-chip", Roads::Part::BarkTrail },
+                 Expected{ "grass", Roads::Part::GrassTrail }, Expected{ "overgrown", Roads::Part::OvergrownTrail } })
+        {
+            Roads::Network one;
+            Roads::Line line = trail;
+            line.surface = expected.surface;
+            one.lines.push_back(line);
+            Check(Roads::IsTrailPart(expected.part) && !Roads::BuildMesh(one, XMFLOAT3(0, 0, 0), flat)[expected.part].vertices.empty(),
+                "a trail surface drew in the wrong part");
+            for (Roads::Part surface : Roads::TrailParts)
+                Check(Roads::TrailBuilder(one, XMFLOAT3(0, 0, 0), surface).Empty() == (surface != expected.part),
+                    "a trail builder took another surface's trail");
+        }
+        Check(!Roads::IsTrailPart(Roads::Part::Dirt) && !Roads::IsTrailPart(Roads::Part::Gravel), "a road part counted as a trail's");
+    }
     float minZ = 1e9f, maxZ = -1e9f;
     bool level = true;
     for (const auto& v : tread.vertices)

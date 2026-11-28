@@ -250,6 +250,7 @@ private:
     // Levels: Roads::DrawsTrails.
     struct TrailTile
     {
+        Roads::Part part = Roads::Part::Trail;     // Its trails' surface (Roads::TrailParts).
         Roads::MeshPart mesh;
         XMFLOAT3 bounds[2];
         GeometryBufferData::BufferOffsets offsets = {};
@@ -257,7 +258,7 @@ private:
         char owner = 0;         // Its identity as a ray-tracing geometry.
     };
     std::vector<TrailTile> m_trailTiles;
-    std::unordered_map<uint32_t, size_t> m_trailTileOf;     // Node index -> tile.
+    std::unordered_map<uint32_t, std::vector<size_t>> m_trailTileOf;     // Node index -> its tiles, one per surface.
     void BuildTrailTiles();
     // Each prop's drawn instance (its model and index in m_propWorlds), or model -1 when it isn't drawn; and edits.
     struct PropRef { int model = -1; size_t index = 0; };

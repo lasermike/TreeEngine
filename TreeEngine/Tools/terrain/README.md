@@ -10,7 +10,7 @@ them.
 | `TerrainTool pack` | Packs a height raster: 16-bit PNG, or RAW float32/uint16/int16. |
 | `TerrainTool info` | Prints a package's manifest and reads every block. |
 | `TerrainTool heights` | Samples heights at points (bilinear on the finest level), for placing objects. |
-| `TerrainTool texture` | Tileable procedural maps for terrain material layers and road surfaces: `grass`, `rock`, `snow`, `dirt`, `asphalt`, `gravel`, `chipseal`, `patchygravel`, `padgravel`, `dirtweeds`. |
+| `TerrainTool texture` | Tileable procedural maps for terrain material layers and road surfaces: `grass`, `rock`, `snow`, `dirt`, `asphalt`, `gravel`, `chipseal`, `patchygravel`, `padgravel`, `dirtweeds`, and for trails `barkchips`, `grasstrail`, `overgrown`. |
 | `import_heightmap.py` | GIS import: reprojects, crops and resamples with GDAL, then runs `TerrainTool pack`. |
 
 Build TerrainTool with `msbuild Tools\terrain\TerrainTool.vcxproj -p:Configuration=Release -p:Platform=x64`. It is not
@@ -132,7 +132,7 @@ aerial imagery for editing. Each feature's `properties`:
 | `edited` | all | true once changed by hand: the importer leaves it alone |
 | `removed` | all | true: deleted by hand. The engine skips it; imports and prop placement don't make it again |
 | `name` | lines | roads: street name, for signs; generated driveways: the address |
-| `surface` | roads, driveways | `paved` (county roads get lane markings), `paved-unmarked`, `chip-seal` (markings as paved), `gravel`, `gravel-patchy` (worn, dirt showing through), `pad-gravel` (large compacted stone, trailer pads) or `dirt` (packed, a few weeds); default `paved`. Trails have their own |
+| `surface` | lines | roads and driveways: `paved` (county roads get lane markings), `paved-unmarked`, `chip-seal` (markings as paved), `gravel`, `gravel-patchy` (worn, dirt showing through), `pad-gravel` (large compacted stone, trailer pads) or `dirt` (packed, a few weeds); default `paved`. Trails: `dirt` (default), `bark-chip`, `grass` or `overgrown` |
 | `owner` | roads | `county` or `private`; private roads stay plain gravel lanes |
 | `width`, `shoulder` | lines | meters: the traveled width (trails 1 m unless set, 0.3 m at least), and the shoulder each side |
 | `ditchDepth`, `ditchWidth` | roads | meters, each side; 0 for none |
@@ -200,10 +200,12 @@ CRS, then aerial imagery as an XYZ tile layer below it (Esri World Imagery:
 `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`). Style the layer
 Categorized by `source`, turn on snapping (Vertex and Segment), toggle editing, and use the Vertex Tool to reshape
 lines (click a point, click where it goes; double-click a line to add a point) and Add Line Feature to draw new ones
-from the road outward (type `driveway` in `kind`; leave the rest empty). Save Layer Edits, then:
+from the road outward (type `driveway` in `kind`; leave the rest empty). `Hungerford.roads.qml` beside the roads file
+is its default style: QGIS loads it with the layer (or Properties → Style → Load Default Style) and shows `kind` and
+`surface` as dropdowns of the values the engine takes. Save Layer Edits, then:
 
 **Trails** are drawn by hand the same way: Add Line Feature anywhere, with `trail` in `kind` (and a `name` if you
-like; `width` defaults to 1 m). They're their own material (the dirt maps; where a road or driveway crosses one, the
+like; `width` defaults to 1 m). They take a `surface`: `dirt` (the default: the dirt maps), `bark-chip`, `grass` or `overgrown`, each its own material (and its own tiles, per terrain node; where a road or driveway crosses one, the
 trail stops at its edges), and lie on the ground as it is rather than being graded: the terrain builds them from its
 own triangles, for each tile and level of detail it may draw (out to levels 8 m between samples; beyond that a 1 m
 trail is under a pixel), so they follow the ground it draws exactly, and nothing imports or generates them, so a re-run of
@@ -285,7 +287,7 @@ python place_plants.py ../../Game/Resources/Terrain/Hungerford.terrain ../../Gam
   first plant and grows at once (`animationSpeed` 1000), so the scene opens on mature trees. Every other plant is an
   `instanceOf` copy (`plant-<n>`) with a random turn.
 - **Materials.** They're leaner than pnw-plants' (every bark on the furrowed bark's maps, tinted as before, and no
-  roughness maps), because a scene holds 32 textures and the terrain, water, roads and props use most of them.
+  roughness maps), because a scene holds 64 textures (32 before), and the terrain, water, roads (three a surface) and props use many.
 - **Trees** stand where the file has them, on the package's ground plus the half metre trees draw below their origin,
   scaled from their species' own height (`SOURCE_HEIGHT`) to theirs.
 - **Understory** is scattered over the trees' area (plus `--margin`, 10 m), with `--focus X Y RADIUS COUNT` adding
@@ -324,7 +326,8 @@ graded one.
 `rock_color.png` (sRGB), `rock_normal.png` (tangent space, +Y up the image) and `rock_mr.png` (roughness in G,
 metallic 0 in B), all tiling seamlessly, for a terrain layer's material. `Game/Resources/Terrain/Textures` holds a set
 made this way (seed 3, 512 px); terrains with roads use its maps for their surfaces: `asphalt` (paved), `gravel`,
-`chipseal`, `patchygravel`, `padgravel` and `dirtweeds` (dirt), and `dirt` for trails. These are stand-ins until
+`chipseal`, `patchygravel`, `padgravel` and `dirtweeds` (dirt); for trails `dirt`, `barkchips`, `grasstrail` and
+`overgrown`. Each surface a scene draws takes three of its 64 textures. These are stand-ins until
 photos of the real surfaces replace them (`specs/road-materials.md`). A surface's maps load only if the roads draw it.
 
 ## Package format (version 1)

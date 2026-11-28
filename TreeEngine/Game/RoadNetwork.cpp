@@ -68,6 +68,11 @@ namespace
 
 namespace Roads
 {
+    bool IsTrailSurface(const std::string& surface)
+    {
+        return surface == "dirt" || surface == "bark-chip" || surface == "grass" || surface == "overgrown";
+    }
+
     bool IsSurface(const std::string& surface)
     {
         return surface == "paved" || surface == "paved-unmarked" || surface == "chip-seal" || surface == "gravel"
@@ -309,10 +314,12 @@ namespace Roads
                 line.edited = props["edited"].get<bool>();
             }
             line.name = Text(props, "name", where + ".properties");
-            line.surface = Text(props, "surface", where + ".properties", line.kind == Kind::Trail ? "trail" : "paved");
+            line.surface = Text(props, "surface", where + ".properties", line.kind == Kind::Trail ? "dirt" : "paved");
             if (line.kind != Kind::Trail && !IsSurface(line.surface))
                 Fail(where + ".properties.surface",
                     "must be paved, paved-unmarked, chip-seal, gravel, gravel-patchy, pad-gravel or dirt");
+            if (line.kind == Kind::Trail && !IsTrailSurface(line.surface))
+                Fail(where + ".properties.surface", "a trail's must be dirt, bark-chip, grass or overgrown");
             line.owner = Text(props, "owner", where + ".properties");
             line.width = Number(props, "width", where + ".properties",
                 line.kind == Kind::Road ? 6.0f : line.kind == Kind::Trail ? TrailWidth : 3.0f, line.kind == Kind::Trail ? 0.3 : 1.0, 40.0);

@@ -193,7 +193,7 @@ struct DoubleBufferResource
 // Textures one scene can load. Each gets a slot in the ray-tracing texture table, which
 // RaytracingLibrary.hlsl and GlobalRootSignature.hlsl size to match. The two environment
 // cube maps use the slots after these.
-const int MaxSceneTextures = 32;
+const int MaxSceneTextures = 64;     // Each road or trail surface takes three (color, normal, metallic-roughness).
 
 enum InputLayouts
 {

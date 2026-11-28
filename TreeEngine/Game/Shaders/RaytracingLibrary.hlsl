@@ -24,7 +24,8 @@ ByteAddressBuffer originalVertexBuffer : register(t5); // SimpleVertex (48 bytes
 ByteAddressBuffer skinnedVertexBuffer : register(t6); // SkinnedVertex (60 bytes per vertex)
 StructuredBuffer<InstancedData> instanceDataBuffer : register(t7);
 ByteAddressBuffer skinnedIndexBuffer : register(t8); // Skinned index buffer
-Texture2D<float4> sceneTextures[32] : register(t9); // MaxSceneTextures in RenderPlatform.h
+Texture2D<float4> sceneTextures[64] : register(t0, space1); // MaxSceneTextures in RenderPlatform.h (its own space: t9 up
+                                                            // stayed where the 32 it once had ended)
 StructuredBuffer<TerrainLayer> terrainLayers : register(t44);   // Terrain material layers; see Shaders/Terrain.hlsli.
 TextureCube<float4> skyTexture : register(t41);
 TextureCube<float4> environmentDiffuse : register(t42);

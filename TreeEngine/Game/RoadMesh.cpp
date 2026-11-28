@@ -196,6 +196,14 @@ namespace Roads
         return Part::Asphalt;       // paved, paved-unmarked
     }
 
+    Part TrailPart(const std::string& surface)
+    {
+        if (surface == "bark-chip") return Part::BarkTrail;
+        if (surface == "grass") return Part::GrassTrail;
+        if (surface == "overgrown") return Part::OvergrownTrail;
+        return Part::Trail;         // dirt
+    }
+
     bool SurfaceMarked(const std::string& surface)
     {
         return surface == "paved" || surface == "chip-seal";
@@ -213,7 +221,7 @@ namespace Roads
             if (samples.size() < 2)
                 continue;
             const bool road = line.kind == Kind::Road, trail = line.kind == Kind::Trail;
-            const Part part = trail ? Part::Trail : SurfacePart(line.surface);
+            const Part part = trail ? TrailPart(line.surface) : SurfacePart(line.surface);
             // Hard surfaces (paved, chip seal) lie above loose ones where roads cross.
             const bool hard = part == Part::Asphalt || part == Part::ChipSeal;
             MeshPart& surface = mesh[part];
@@ -347,7 +355,7 @@ namespace
 
 namespace Roads
 {
-    TrailBuilder::TrailBuilder(const Network& network, XMFLOAT3 offset)
+    TrailBuilder::TrailBuilder(const Network& network, XMFLOAT3 offset, Part surface)
     {
         for (const Line& line : network.lines)
         {
@@ -357,7 +365,10 @@ namespace Roads
             if (samples.size() < 2)
                 continue;
             if (line.kind == Kind::Trail)
-                Ribbon(samples, line.width / 2, m_trails);
+            {
+                if (TrailPart(line.surface) == surface)
+                    Ribbon(samples, line.width / 2, m_trails);
+            }
             else
                 Ribbon(samples, line.width / 2 + (line.kind == Kind::Road ? line.shoulder : 0), m_covers);
         }

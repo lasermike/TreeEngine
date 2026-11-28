@@ -63,12 +63,17 @@ void Terrain::LoadRoads(const std::wstring& file)
         if (!m_roadMesh.parts[part].indices.empty())
             m_roadParts.push_back({ static_cast<Roads::Part>(part) });
     BuildTrailTiles();
-    // The maps of the surfaces drawn: each part with geometry, and the trail's if there are trail tiles.
+    // The maps of the surfaces drawn: each part with geometry, and each trail surface with tiles.
     std::vector<Roads::Part> drawn;
     for (const RoadPart& road : m_roadParts)
         drawn.push_back(road.part);
-    if (!m_trailTiles.empty())
-        drawn.push_back(Roads::Part::Trail);
+    for (Roads::Part trail : Roads::TrailParts)
+        for (const TrailTile& tile : m_trailTiles)
+            if (tile.part == trail)
+            {
+                drawn.push_back(trail);
+                break;
+            }
     for (Roads::Part part : drawn)
     {
         const size_t index = static_cast<size_t>(part);
@@ -93,69 +98,73 @@ void Terrain::LoadRoads(const std::wstring& file)
 // level's heights are its blocks' samples, exactly what the terrain draws there.
 void Terrain::BuildTrailTiles()
 {
-    const Roads::TrailBuilder builder(m_roads, m_offset);
-    if (builder.Empty())
-        return;
-    float minX, minZ, maxX, maxZ;
-    builder.Bounds(minX, minZ, maxX, maxZ);
-    const TerrainManifest& m = m_package.Manifest();
-    const double half = m.worldSize / 2;
-    for (int level = m.levels - 1; level >= 0 && Roads::DrawsTrails(m.NodeSpacing(level), level == m.levels - 1); --level)
+    for (Roads::Part surface : Roads::TrailParts)
     {
-        const double size = m.NodeSize(level), spacing = m.NodeSpacing(level);
-        const int nodes = 1 << level;
-        std::unordered_map<uint64_t, std::vector<uint16_t>> blocks;
-        // A node's height at grid node (i, j) of this level (exact: queries land on grid nodes).
-        const auto height = [&](float x, float z, float& y)
+        const Roads::TrailBuilder builder(m_roads, m_offset, surface);
+        if (builder.Empty())
+            continue;
+        float minX, minZ, maxX, maxZ;
+        builder.Bounds(minX, minZ, maxX, maxZ);
+        const TerrainManifest& m = m_package.Manifest();
+        const double half = m.worldSize / 2;
+        for (int level = m.levels - 1; level >= 0 && Roads::DrawsTrails(m.NodeSpacing(level), level == m.levels - 1); --level)
         {
-            const long long i = std::llround((x - m_offset.x + half) / spacing), j = std::llround((z - m_offset.z + half) / spacing);
-            const long long last = static_cast<long long>(NodeQuads) * nodes;
-            if (i < 0 || j < 0 || i > last || j > last)
-                return false;
-            const int nx = static_cast<int>(std::min<long long>(i / NodeQuads, nodes - 1));
-            const int nz = static_cast<int>(std::min<long long>(j / NodeQuads, nodes - 1));
-            const uint64_t index = TerrainPackage::NodeIndex(level, nx, nz);
-            auto& block = blocks[index];
-            if (block.empty())
+            const double size = m.NodeSize(level), spacing = m.NodeSpacing(level);
+            const int nodes = 1 << level;
+            std::unordered_map<uint64_t, std::vector<uint16_t>> blocks;
+            // A node's height at grid node (i, j) of this level (exact: queries land on grid nodes).
+            const auto height = [&](float x, float z, float& y)
             {
-                block.resize(size_t(BlockSamples) * BlockSamples);
-                if (!m_package.ReadBlock(level, nx, nz, block.data()))
-                {
-                    blocks.erase(index);       // Not a block of zeros next time: read again, or fail again.
+                const long long i = std::llround((x - m_offset.x + half) / spacing), j = std::llround((z - m_offset.z + half) / spacing);
+                const long long last = static_cast<long long>(NodeQuads) * nodes;
+                if (i < 0 || j < 0 || i > last || j > last)
                     return false;
-                }
-            }
-            const int a = static_cast<int>(i - nx * NodeQuads), b = static_cast<int>(j - nz * NodeQuads);
-            y = m.Height(block[size_t(b + 1) * BlockSamples + a + 1]) + m_offset.y;
-            return true;
-        };
-        Roads::GroundGrid grid;
-        grid.spacing = static_cast<float>(spacing);
-        grid.originX = static_cast<float>(m_offset.x - half);
-        grid.originZ = static_cast<float>(m_offset.z - half);
-        const int x0 = std::max(0, static_cast<int>(std::floor((minX - grid.originX) / size)));
-        const int x1 = std::min(nodes - 1, static_cast<int>(std::floor((maxX - grid.originX) / size)));
-        const int z0 = std::max(0, static_cast<int>(std::floor((minZ - grid.originZ) / size)));
-        const int z1 = std::min(nodes - 1, static_cast<int>(std::floor((maxZ - grid.originZ) / size)));
-        for (int nz = z0; nz <= z1; ++nz)
-            for (int nx = x0; nx <= x1; ++nx)
-            {
-                TrailTile tile;
-                tile.mesh = builder.Build(grid, nx * NodeQuads, nz * NodeQuads, nx * NodeQuads + NodeQuads - 1,
-                    nz * NodeQuads + NodeQuads - 1, height);
-                if (tile.mesh.indices.empty())
-                    continue;
-                XMVECTOR low = XMVectorReplicate(FLT_MAX), high = XMVectorReplicate(-FLT_MAX);
-                for (const SimpleVertex& v : tile.mesh.vertices)
+                const int nx = static_cast<int>(std::min<long long>(i / NodeQuads, nodes - 1));
+                const int nz = static_cast<int>(std::min<long long>(j / NodeQuads, nodes - 1));
+                const uint64_t index = TerrainPackage::NodeIndex(level, nx, nz);
+                auto& block = blocks[index];
+                if (block.empty())
                 {
-                    low = XMVectorMin(low, XMLoadFloat3(&v.Pos));
-                    high = XMVectorMax(high, XMLoadFloat3(&v.Pos));
+                    block.resize(size_t(BlockSamples) * BlockSamples);
+                    if (!m_package.ReadBlock(level, nx, nz, block.data()))
+                    {
+                        blocks.erase(index);       // Not a block of zeros next time: read again, or fail again.
+                        return false;
+                    }
                 }
-                XMStoreFloat3(&tile.bounds[0], low);
-                XMStoreFloat3(&tile.bounds[1], high);
-                m_trailTileOf[static_cast<uint32_t>(TerrainPackage::NodeIndex(level, nx, nz))] = m_trailTiles.size();
-                m_trailTiles.push_back(std::move(tile));
-            }
+                const int a = static_cast<int>(i - nx * NodeQuads), b = static_cast<int>(j - nz * NodeQuads);
+                y = m.Height(block[size_t(b + 1) * BlockSamples + a + 1]) + m_offset.y;
+                return true;
+            };
+            Roads::GroundGrid grid;
+            grid.spacing = static_cast<float>(spacing);
+            grid.originX = static_cast<float>(m_offset.x - half);
+            grid.originZ = static_cast<float>(m_offset.z - half);
+            const int x0 = std::max(0, static_cast<int>(std::floor((minX - grid.originX) / size)));
+            const int x1 = std::min(nodes - 1, static_cast<int>(std::floor((maxX - grid.originX) / size)));
+            const int z0 = std::max(0, static_cast<int>(std::floor((minZ - grid.originZ) / size)));
+            const int z1 = std::min(nodes - 1, static_cast<int>(std::floor((maxZ - grid.originZ) / size)));
+            for (int nz = z0; nz <= z1; ++nz)
+                for (int nx = x0; nx <= x1; ++nx)
+                {
+                    TrailTile tile;
+                    tile.part = surface;
+                    tile.mesh = builder.Build(grid, nx * NodeQuads, nz * NodeQuads, nx * NodeQuads + NodeQuads - 1,
+                        nz * NodeQuads + NodeQuads - 1, height);
+                    if (tile.mesh.indices.empty())
+                        continue;
+                    XMVECTOR low = XMVectorReplicate(FLT_MAX), high = XMVectorReplicate(-FLT_MAX);
+                    for (const SimpleVertex& v : tile.mesh.vertices)
+                    {
+                        low = XMVectorMin(low, XMLoadFloat3(&v.Pos));
+                        high = XMVectorMax(high, XMLoadFloat3(&v.Pos));
+                    }
+                    XMStoreFloat3(&tile.bounds[0], low);
+                    XMStoreFloat3(&tile.bounds[1], high);
+                    m_trailTileOf[static_cast<uint32_t>(TerrainPackage::NodeIndex(level, nx, nz))].push_back(m_trailTiles.size());
+                    m_trailTiles.push_back(std::move(tile));
+                }
+        }
     }
 }
 
@@ -726,9 +735,14 @@ HRESULT Terrain::InitGraphics(RenderManager& renderManager)
     // material (the trail part's), drawn with the nodes the terrain selects, so a ray-tracing geometry of their own
     // each, like a node.
     std::vector<RoadPart> trailMaterial;
-    if (!m_trailTiles.empty())
-        trailMaterial.push_back({ Roads::Part::Trail });
-    Material* trailSurface = nullptr;
+    for (Roads::Part trail : Roads::TrailParts)
+        for (const TrailTile& tile : m_trailTiles)
+            if (tile.part == trail)
+            {
+                trailMaterial.push_back({ trail });
+                break;
+            }
+    std::map<Roads::Part, Material*> trailSurfaces;
     std::vector<RoadPart*> surfaces;
     for (RoadPart& road : m_roadParts)
         surfaces.push_back(&road);
@@ -767,9 +781,9 @@ HRESULT Terrain::InitGraphics(RenderManager& renderManager)
             m_antiTiledMaterials.push_back(surface);
         if (wearProfile > 0)
             m_wornMaterials.push_back({ surface, wearProfile });
-        if (road.part == Roads::Part::Trail && part == surfaces.back() && !trailMaterial.empty())
+        if (part >= trailMaterial.data() && part < trailMaterial.data() + trailMaterial.size())
         {
-            trailSurface = surface;
+            trailSurfaces[road.part] = surface;
             continue;
         }
         Mesh* roadMesh = nullptr;
@@ -787,7 +801,7 @@ HRESULT Terrain::InitGraphics(RenderManager& renderManager)
         Mesh* tileMesh = nullptr;
         HRR(renderManager.CreateMesh(tileName, renderManager.GetPlatform()->GetVertexBuffer(PRIMITIVE_GEOMETRY_BUFFER),
             renderManager.GetPlatform()->GetIndexBuffer(PRIMITIVE_GEOMETRY_BUFFER), &tile.offsets, BASIC_INPUT_LAYOUT, &tileMesh));
-        HRR(renderManager.ReserveRenderUnit(trailSurface, tileMesh, this, &tile.renderUnit));
+        HRR(renderManager.ReserveRenderUnit(trailSurfaces.at(tile.part), tileMesh, this, &tile.renderUnit));
         tile.renderUnit->pooledRayTracingGeometry = true;     // World-space vertices, drawn when their node is.
         tile.renderUnit->castsShadows = false;
     }
@@ -1135,12 +1149,15 @@ HRESULT Terrain::ComputeConstants(IRenderFrame* frame)
         HRR(frame->AddDraw(m_renderUnit, this, instance, 1, static_cast<INT>(m_offsets.VertexOffset + selected.second * VerticesPerNode),
             &m_nodeOwners[node], bounds));
         // The node's trails, on its own triangles.
-        const auto tile = m_trailTileOf.find(Index(selected.first));
-        if (tile != m_trailTileOf.end() && m_trailTiles[tile->second].renderUnit)
-        {
-            TrailTile& trail = m_trailTiles[tile->second];
-            HRR(frame->AddDraw(trail.renderUnit, this, instance, 1, static_cast<INT>(trail.offsets.VertexOffset), &trail.owner, trail.bounds));
-        }
+        const auto tiles = m_trailTileOf.find(Index(selected.first));
+        if (tiles != m_trailTileOf.end())
+            for (size_t t : tiles->second)
+            {
+                TrailTile& trail = m_trailTiles[t];
+                if (trail.renderUnit)
+                    HRR(frame->AddDraw(trail.renderUnit, this, instance, 1, static_cast<INT>(trail.offsets.VertexOffset),
+                        &trail.owner, trail.bounds));
+            }
         // The scene box (which reaches shadow casters toward the sun) takes the terrain near the camera only.
         if (bounds[1].x > eye.x - 512 && bounds[0].x < eye.x + 512 && bounds[1].z > eye.z - 512 && bounds[0].z < eye.z + 512)
         {
