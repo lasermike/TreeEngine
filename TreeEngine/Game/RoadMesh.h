@@ -15,11 +15,20 @@ namespace Roads
 {
     // Mesh parts, one material each, in the order of the terrain's road materials. Surfaces after Trail were added
     // later (specs/road-materials.md); paved and paved-unmarked share Asphalt.
-    enum class Part { Asphalt, Gravel, YellowLine, WhiteLine, Trail, ChipSeal, PatchyGravel, PadGravel, Dirt, Count };
+    // Trail is the dirt trail; the other trail surfaces follow Dirt.
+    enum class Part { Asphalt, Gravel, YellowLine, WhiteLine, Trail, ChipSeal, PatchyGravel, PadGravel, Dirt, BarkTrail,
+        GrassTrail, OvergrownTrail, Count };
 
     // The part a road or driveway surface draws in, and whether a county road of it gets lane markings.
     Part SurfacePart(const std::string& surface);
     bool SurfaceMarked(const std::string& surface);
+    // The part a trail's surface draws in, and the trail parts.
+    Part TrailPart(const std::string& surface);
+    inline bool IsTrailPart(Part part)
+    {
+        return part == Part::Trail || part == Part::BarkTrail || part == Part::GrassTrail || part == Part::OvergrownTrail;
+    }
+    constexpr Part TrailParts[] = { Part::Trail, Part::BarkTrail, Part::GrassTrail, Part::OvergrownTrail };
 
     struct MeshPart
     {
@@ -69,7 +78,8 @@ namespace Roads
     class TrailBuilder
     {
     public:
-        TrailBuilder(const Network& network, DirectX::XMFLOAT3 offset);
+        // The trails of one surface (Part::Trail, the dirt trails, by default); roads and driveways cut them all.
+        TrailBuilder(const Network& network, DirectX::XMFLOAT3 offset, Part surface = Part::Trail);
         bool Empty() const { return m_trails.empty(); }
         // The trails' outlines' world bounds in x and z.
         void Bounds(float& minX, float& minZ, float& maxX, float& maxZ) const;

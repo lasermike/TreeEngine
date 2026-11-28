@@ -857,10 +857,10 @@ namespace SceneData
                         for (auto surface = surfaces.begin(); surface != surfaces.end(); ++surface)
                         {
                             static const std::set<std::string> names = { "asphalt", "gravel", "trail", "chip-seal",
-                                "gravel-patchy", "pad-gravel", "dirt" };
+                                "gravel-patchy", "pad-gravel", "dirt", "trail-bark-chip", "trail-grass", "trail-overgrown" };
                             if (!names.count(surface.key()))
-                                Invalid(path + ".roadSurfaces." + surface.key(),
-                                    "must be asphalt, gravel, trail, chip-seal, gravel-patchy, pad-gravel or dirt");
+                                Invalid(path + ".roadSurfaces." + surface.key(), "must be asphalt, gravel, trail, chip-seal, "
+                                    "gravel-patchy, pad-gravel, dirt, trail-bark-chip, trail-grass or trail-overgrown");
                             terrain->roadSurfaces[surface.key()] = MaterialReference(surface.value(), path + ".roadSurfaces." + surface.key(), scene);
                         }
                     }

@@ -442,8 +442,9 @@ void InstantiateScene(const SceneData::SceneDefinition& definition, SceneRoot& s
                 const std::vector<SceneData::MaterialDefinition> materials = { surface("asphalt", "asphalt"),
                     surface("gravel", "gravel"), paint(XMFLOAT4(0.78f, 0.55f, 0.06f, 1)), paint(XMFLOAT4(0.82f, 0.82f, 0.8f, 1)),
                     surface("trail", "dirt"), surface("chip-seal", "chipseal"), surface("gravel-patchy", "patchygravel"),
-                    surface("pad-gravel", "padgravel"), surface("dirt", "dirtweeds") };
-                static_assert(static_cast<int>(Roads::Part::Count) == 9, "a road material per Roads::Part");
+                    surface("pad-gravel", "padgravel"), surface("dirt", "dirtweeds"), surface("trail-bark-chip", "barkchips"),
+                    surface("trail-grass", "grasstrail"), surface("trail-overgrown", "overgrown") };
+                static_assert(static_cast<int>(Roads::Part::Count) == 12, "a road material per Roads::Part");
                 for (const auto& material : materials)
                 {
                     parameters->roadMaterials.push_back(RuntimeMaterial(material));

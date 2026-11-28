@@ -28,7 +28,7 @@ TextureCube txEnvironmentDiffuse : register(t7);
 TextureCube txEnvironmentSpecular : register(t8);
 Texture2D txTint : register(t10);
 // Terrain layers: the scene's textures by slot (the DXR texture slots) and the layer table; see Shaders/Terrain.hlsli.
-Texture2D terrainTextures[32] : register(t0, space1);   // MaxSceneTextures in RenderPlatform.h
+Texture2D terrainTextures[64] : register(t0, space1);   // MaxSceneTextures in RenderPlatform.h
 StructuredBuffer<TerrainLayer> terrainLayers : register(t11);
 
 float4 SampleTerrainTexture(int slot, bool clampMap, float2 uv, float2 uvDx, float2 uvDy)

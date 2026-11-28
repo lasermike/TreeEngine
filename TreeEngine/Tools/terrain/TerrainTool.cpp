@@ -9,7 +9,8 @@
 //                    [--roads FILE]   (grades road beds, shoulders and ditches; needs --source-json with crs, bounds, size)
 //   TerrainTool info DIR
 //   TerrainTool heights DIR --in POINTS --out HEIGHTS     (lines of "x z" in meters -> one height per line)
-//   TerrainTool texture --out PREFIX --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds [--size 512] [--seed 1]
+//   TerrainTool texture --out PREFIX --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds|barkchips|grasstrail|overgrown
+//     [--size 512] [--seed 1]
 //                       (tileable PREFIX_color.png, PREFIX_normal.png and PREFIX_mr.png for terrain layers)
 #include "pch.h"
 #include "TerrainPackage.h"
@@ -455,15 +456,25 @@ namespace
 
     // Tileable cells (Voronoi): `cells` jittered points per side. edge is the distance from the nearest cell's border
     // (half the gap between the two nearest points), in cells; shade a value in [-1, 1] fixed per cell.
+    void TileCells(double u, double v, int cellsX, int cellsY, uint32_t seed, double& edge, double& shade);
     void TileCells(double u, double v, int cells, uint32_t seed, double& edge, double& shade)
     {
+        TileCells(u, v, cells, cells, seed, edge, shade);
+    }
+
+    // The same with `cellsX` by `cellsY` cells, so they're stretched along the axis with fewer (edge in the units of
+    // the axis with more).
+    void TileCells(double u, double v, int cellsX, int cellsY, uint32_t seed, double& edge, double& shade)
+    {
+        const int cells = cellsX;   // Columns; rows below use cellsY.
         const auto hash = [seed](int x, int y, uint32_t salt)
         {
             uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + seed * 2246822519u + salt * 3266489917u;
             h = (h ^ (h >> 13)) * 1274126177u;
             return double((h ^ (h >> 16)) & 0xffffff) / double(0xffffff);
         };
-        const double x = u * cells, y = v * cells;
+        const double scale = double(cellsY) / cellsX;    // Distances in rows, so cells stretch along x when cellsX < cellsY.
+        const double x = u * cells, y = v * cellsY;
         const int cx = int(std::floor(x)), cy = int(std::floor(y));
         double best = 1e9, second = 1e9;
         int bestX = 0, bestY = 0;
@@ -471,9 +482,9 @@ namespace
             for (int dx = -1; dx <= 1; ++dx)
             {
                 const int gx = cx + dx, gy = cy + dy;
-                const int wx = ((gx % cells) + cells) % cells, wy = ((gy % cells) + cells) % cells;     // Tiles.
+                const int wx = ((gx % cells) + cells) % cells, wy = ((gy % cellsY) + cellsY) % cellsY;     // Tiles.
                 const double px = gx + 0.15 + 0.7 * hash(wx, wy, 1), py = gy + 0.15 + 0.7 * hash(wx, wy, 2);
-                const double d = std::sqrt((px - x) * (px - x) + (py - y) * (py - y));
+                const double d = std::sqrt((px - x) * (px - x) * scale * scale + (py - y) * (py - y));
                 if (d < best) { second = best; best = d; bestX = wx; bestY = wy; }
                 else if (d < second) second = d;
             }
@@ -489,10 +500,10 @@ namespace
         const std::string out = Text(args, "out"), kind = Text(args, "kind", "grass");
         const int size = int(Number(args, "size", 512));
         static const std::set<std::string> kinds = { "grass", "rock", "snow", "dirt", "asphalt", "gravel", "chipseal",
-            "patchygravel", "padgravel", "dirtweeds" };
+            "patchygravel", "padgravel", "dirtweeds", "barkchips", "grasstrail", "overgrown" };
         if (out.empty() || size < 16 || (size & (size - 1)) || !kinds.count(kind))
         {
-            fprintf(stderr, "texture needs --out PREFIX, --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds and a power-of-two --size\n");
+            fprintf(stderr, "texture needs --out PREFIX, --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds|barkchips|grasstrail|overgrown and a power-of-two --size\n");
             return 2;
         }
         const uint32_t seed = uint32_t(Number(args, "seed", 1));
@@ -574,6 +585,42 @@ namespace
                     s = 0.35 * cellShade + 0.4 * TileFbm(noise, u, v, 3, 2) + 0.2 * TileFbm(detail, u, v, 96, 1);
                     mix[size_t(row) * size + column] = 1 - stone;
                 }
+                else if (kind == "barkchips")
+                {
+                    // Bark-chip mulch: long flat chips (stretched cells, about 4 by 10 cm at the 4 m tile) in two layers
+                    // lying across each other, one along u and one along v, the nearer chip on top where they overlap;
+                    // each chip its own red-brown, the gaps dark, the edges frayed.
+                    const double fray = 0.006 * TileFbm(detail, u, v, 96, 2);
+                    double edgeA = 0, shadeA = 0, edgeB = 0, shadeB = 0;
+                    TileCells(u + fray, v - fray, 40, 100, seed + 17u, edgeA, shadeA);
+                    TileCells(u - fray, v + fray, 100, 40, seed + 29u, edgeB, shadeB);
+                    // Which layer is on top here: by patches, and by each chip's own lift.
+                    const double liftA = shadeA + 0.8 * TileFbm(noise, u, v, 6, 2), liftB = shadeB - 0.8 * TileFbm(noise, u, v, 6, 2);
+                    const bool topA = edgeA > 0.03 && (liftA >= liftB || edgeB <= 0.03);
+                    const double edge = topA ? edgeA : edgeB, cellShade = topA ? shadeA : shadeB;
+                    const double chip = std::min(1.0, std::max(0.0, (edge - 0.015) * 16));
+                    h = 0.35 * chip + 0.25 * (topA ? liftA : liftB) * chip + 0.12 * TileFbm(detail, u, v, 192, 2);
+                    s = 0.7 * cellShade + 0.25 * TileFbm(noise, u, v, 4, 3);
+                    mix[size_t(row) * size + column] = 1 - chip;
+                }
+                else if (kind == "grasstrail")
+                {
+                    // A path worn through grass: short trampled grass, yellowed in places, with bare soil showing in
+                    // patches.
+                    const double bare = std::min(1.0, std::max(0.0, (TileFbm(noise, u, v, 5, 4) + 0.2 * TileFbm(detail, u, v, 24, 2) - 0.12) * 5));
+                    h = (1 - bare) * (0.5 * TileFbm(detail, u, v, 64, 3)) + bare * (0.3 * TileFbm(noise, u, v, 8, 4));
+                    s = TileFbm(noise, u, v, 4, 4);
+                    mix[size_t(row) * size + column] = bare;
+                }
+                else if (kind == "overgrown")
+                {
+                    // An overgrown path: packed dirt mostly hidden under clumps of grass, weeds and moss, a little
+                    // of the tread still showing.
+                    const double growth = std::min(1.0, std::max(0.0, (TileFbm(noise, u, v, 6, 3) + 0.5 * TileFbm(detail, u, v, 40, 2) + 0.15) * 4));
+                    h = growth * (0.9 * TileFbm(detail, u, v, 72, 3)) + (1 - growth) * 0.3 * TileFbm(noise, u, v, 8, 4);
+                    s = TileFbm(noise, u, v, 3, 4) + 0.3 * TileFbm(detail, u, v, 20, 2);
+                    mix[size_t(row) * size + column] = growth;
+                }
                 else if (kind == "dirtweeds")
                 {
                     // Packed dirt, smoother than the forest dirt, with a few small clumps of weeds.
@@ -597,7 +644,8 @@ namespace
         });
 
         const double bump = kind == "rock" ? 6.0 : kind == "dirt" || kind == "gravel" || kind == "patchygravel" ? 4.0
-            : kind == "padgravel" ? 3.0 : kind == "grass" || kind == "dirtweeds" ? 3.0 : kind == "chipseal" ? 2.5
+            : kind == "padgravel" || kind == "barkchips" ? 3.0 : kind == "grass" || kind == "dirtweeds" || kind == "grasstrail"
+            || kind == "overgrown" ? 3.0 : kind == "chipseal" ? 2.5
             : kind == "asphalt" ? 1.0 : 1.5;
         std::vector<uint8_t> color(size_t(size) * size * 4), normal(color.size()), mr(color.size());
         const auto at = [&](const std::vector<double>& map, int row, int column)
@@ -631,6 +679,30 @@ namespace
                     r = (1 - m) * (0.13 + 0.10 * t) + m * (0.12 + 0.07 * t);
                     g = (1 - m) * (0.12 + 0.09 * t) + m * (0.085 + 0.05 * t);
                     b = (1 - m) * (0.10 + 0.08 * t) + m * (0.06 + 0.035 * t);
+                    roughness = 0.9;
+                }
+                else if (kind == "barkchips")
+                {
+                    // Red-brown chips, some darker and weathered grey; the gaps dark.
+                    const double t = std::min(1.0, std::max(0.0, 0.5 + 0.5 * s)), gap = 1 - 0.6 * m;
+                    r = (0.12 + 0.12 * t) * gap; g = (0.06 + 0.06 * t) * gap; b = (0.035 + 0.035 * t) * gap; roughness = 0.9;
+                }
+                else if (kind == "grasstrail")
+                {
+                    // Trampled grass (greener and yellower by turns) and the bare soil in its worn patches.
+                    const double t = 0.5 + 0.5 * s;
+                    r = (1 - m) * (0.07 + 0.07 * t) + m * (0.12 + 0.06 * t);
+                    g = (1 - m) * (0.10 + 0.06 * t) + m * (0.085 + 0.045 * t);
+                    b = (1 - m) * (0.03 + 0.02 * t) + m * (0.06 + 0.03 * t);
+                    roughness = 0.9;
+                }
+                else if (kind == "overgrown")
+                {
+                    // Grass, weeds and moss (deeper green) over the dirt tread.
+                    const double t = 0.5 + 0.5 * s;
+                    r = m * (0.045 + 0.05 * t) + (1 - m) * (0.12 + 0.06 * t);
+                    g = m * (0.08 + 0.07 * t) + (1 - m) * (0.085 + 0.045 * t);
+                    b = m * (0.025 + 0.02 * t) + (1 - m) * (0.06 + 0.03 * t);
                     roughness = 0.9;
                 }
                 else if (kind == "dirtweeds")

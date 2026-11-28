@@ -223,7 +223,8 @@ or GIS elevation data). It requires `source`, the package directory, such as
   into the roads file (Tools/terrain/README.md).
 - `roadSurfaces`: scene materials in place of the built-in road surfaces, by
   name: `asphalt` (the roads file's `paved` and `paved-unmarked`), `gravel`, `trail`, `chip-seal`,
-  `gravel-patchy`, `pad-gravel`, `dirt`, such as
+  `gravel-patchy`, `pad-gravel`, `dirt`, and for trails `trail` (dirt), `trail-bark-chip`, `trail-grass`,
+  `trail-overgrown`, such as
   `"roadSurfaces": { "gravel": "drive-gravel" }`. The built-in ones tile their
   maps every 4 m (`textureCoordScale` 0.25); a replacement uses its own.
 - `antiTiling` (optional), such as `"antiTiling": { "variation": 0.2, "variationSize": 40 }`: hides the repeat of
@@ -335,7 +336,7 @@ where it starts:
 
 The plants are instances of `PNW Plants` species, written into the scene by
 `Tools/terrain/place_plants.py` (objects `pnw-*` and `plant-*`), with leaner
-materials so the scene stays within its 32 textures. It costs about 28 ms a
+materials so the scene stays within its textures (32 then; 64 now). It costs about 28 ms a
 frame in raster (most of it the shadow cascades drawing the trees) and 21 ms in
 DXR, from under 2 ms unplanted; see `Tests/Performance` (`Hungerford`,
 `Hungerford-walk`).
