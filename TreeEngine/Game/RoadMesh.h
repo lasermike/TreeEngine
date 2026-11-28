@@ -28,7 +28,9 @@ namespace Roads
     {
         return part == Part::Trail || part == Part::BarkTrail || part == Part::GrassTrail || part == Part::OvergrownTrail;
     }
-    constexpr Part TrailParts[] = { Part::Trail, Part::BarkTrail, Part::GrassTrail, Part::OvergrownTrail };
+    // In priority order: where trails of different surfaces cross, the earlier is drawn (bark chips over the dirt
+    // tread, a worn tread over grass, anything over the overgrown).
+    constexpr Part TrailParts[] = { Part::BarkTrail, Part::Trail, Part::GrassTrail, Part::OvergrownTrail };
 
     struct MeshPart
     {

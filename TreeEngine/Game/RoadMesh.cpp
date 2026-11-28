@@ -366,8 +366,14 @@ namespace Roads
                 continue;
             if (line.kind == Kind::Trail)
             {
-                if (TrailPart(line.surface) == surface)
+                // Where trails of different surfaces cross, the higher in TrailParts' order is drawn and cuts the
+                // other, as roads cut trails, so no two surfaces lie in the same place.
+                const Part part = TrailPart(line.surface);
+                const auto rank = [](Part p) { return std::find(std::begin(TrailParts), std::end(TrailParts), p) - std::begin(TrailParts); };
+                if (part == surface)
                     Ribbon(samples, line.width / 2, m_trails);
+                else if (rank(part) < rank(surface))
+                    Ribbon(samples, line.width / 2, m_covers);
             }
             else
                 Ribbon(samples, line.width / 2 + (line.kind == Kind::Road ? line.shoulder : 0), m_covers);
