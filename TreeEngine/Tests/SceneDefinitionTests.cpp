@@ -1979,6 +1979,33 @@ void TestTrails()
                     "a trail builder took another surface's trail");
         }
         Check(!Roads::IsTrailPart(Roads::Part::Dirt) && !Roads::IsTrailPart(Roads::Part::Gravel), "a road part counted as a trail's");
+        // Crossing trails of different surfaces: the higher-priority one (bark chips over dirt) cuts the other, so
+        // nothing of the dirt trail lies inside the bark trail's tread (Codex review of #41).
+        Roads::Network crossing;
+        Roads::Line bark = trail, dirt = trail;
+        bark.surface = "bark-chip";
+        bark.points = { XMFLOAT2(10, -10), XMFLOAT2(10, 10) };
+        dirt.surface = "dirt";
+        dirt.points = { XMFLOAT2(0, 0), XMFLOAT2(20, 0) };
+        crossing.lines = { bark, dirt };
+        Roads::GroundGrid flatGrid;
+        flatGrid.spacing = 1;
+        const auto level = [](float, float, float& y) { y = 2; return true; };
+        const auto dirtPart = Roads::TrailBuilder(crossing, XMFLOAT3(0, 0, 0), Roads::Part::Trail).Build(flatGrid, -20, -20, 40, 40, level);
+        const auto barkPart = Roads::TrailBuilder(crossing, XMFLOAT3(0, 0, 0), Roads::Part::BarkTrail).Build(flatGrid, -20, -20, 40, 40, level);
+        bool overlap = false;
+        for (size_t i = 0; i + 2 < dirtPart.indices.size(); i += 3)
+        {
+            float cx = 0, cz = 0;
+            for (int k = 0; k < 3; ++k)
+            {
+                cx += dirtPart.vertices[dirtPart.indices[i + k]].Pos.x / 3;
+                cz += dirtPart.vertices[dirtPart.indices[i + k]].Pos.z / 3;
+            }
+            overlap = overlap || (std::abs(cx - 10) < 0.45f && std::abs(cz) < 0.45f);
+        }
+        Check(!dirtPart.indices.empty() && !barkPart.indices.empty() && !overlap,
+            "crossing trails of different surfaces both drew where they cross");
     }
     float minZ = 1e9f, maxZ = -1e9f;
     bool level = true;
