@@ -683,9 +683,10 @@ namespace
                 }
                 else if (kind == "barkchips")
                 {
-                    // Red-brown chips, some darker and weathered grey; the gaps dark.
-                    const double t = std::min(1.0, std::max(0.0, 0.5 + 0.5 * s)), gap = 1 - 0.6 * m;
-                    r = (0.12 + 0.12 * t) * gap; g = (0.06 + 0.06 * t) * gap; b = (0.035 + 0.035 * t) * gap; roughness = 0.9;
+                    // Fresh mulch's orange red-brown, brighter and redder than forest duff so a bark path reads against
+                    // it, some chips darker; the gaps dark.
+                    const double t = std::min(1.0, std::max(0.0, 0.5 + 0.5 * s)), gap = 1 - 0.65 * m;
+                    r = (0.28 + 0.27 * t) * gap; g = (0.11 + 0.12 * t) * gap; b = (0.045 + 0.05 * t) * gap; roughness = 0.9;
                 }
                 else if (kind == "grasstrail")
                 {
