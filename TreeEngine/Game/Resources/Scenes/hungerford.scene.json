@@ -587,6 +587,7 @@
         "gravel": "drive-gravel"
       },
       "roadWear": 0.8,
+      "roadDecals": 0.5,
       "roadEdges": 0.12,
       "antiTiling": {
         "variation": 0.2,
