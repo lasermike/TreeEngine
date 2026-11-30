@@ -1946,6 +1946,10 @@ HRESULT Game::UpdateDebugUI(ImGuiContext* imGuiContext)
                         float roadEdges = terrain.RoadEdges();
                         if (ImGui::SliderFloat("Road edges", &roadEdges, 0, 0.4f, "%.2f"))
                             terrain.SetRoadEdges(roadEdges);
+                        // Potholes, patches, cracks, oil stains and puddles (Shaders/RoadWear.hlsli), live.
+                        float roadDecals = terrain.RoadDecals();
+                        if (ImGui::SliderFloat("Road decals", &roadDecals, 0, 1, "%.2f"))
+                            terrain.SetRoadDecals(roadDecals);
                         ShowPropEditor(terrain, prefix);
                     }
                     if (params.generatorType == ModelGeneratorType)

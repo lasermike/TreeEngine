@@ -619,10 +619,20 @@ void Terrain::ApplyAntiTiling(ShaderMaterial& material) const
 
 void Terrain::ApplyRoadWear(ShaderMaterial& material, float profile) const
 {
-    material.metallicRoughnessTextures.z = Params().roadWear > 0 ? profile : 0.0f;
+    // The profile always (the shader's wear bands follow the strength, decals the density), the wear's strength, and
+    // the decals' density over ground cover's 1.
+    material.metallicRoughnessTextures.z = profile;
     material.metallicRoughnessTextures.w = Params().roadWear;
+    material.normalTextures.w = 1 + (profile > 0 ? Params().roadDecals : 0.0f);
     // The worn surfaces are the ones with ragged edges (not paint or trails: trail tiles don't carry the place across).
     material.opticalParams.w = profile > 0 ? Params().roadEdges : 0.0f;
+}
+
+void Terrain::SetRoadDecals(float decals)
+{
+    Params().roadDecals = (std::max)(0.0f, (std::min)(1.0f, decals));
+    for (const auto& worn : m_wornMaterials)
+        ApplyRoadWear(worn.first->m_shaderMaterial, worn.second);
 }
 
 void Terrain::SetRoadEdges(float edges)

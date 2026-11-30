@@ -236,6 +236,9 @@ namespace SceneData
         // surfaces are cut away in clumps, more nearer the edge, so the ground (or a driveway under a road) shows
         // through (Shaders/RoadWear.hlsli). Costs any-hit shading on those surfaces in DXR.
         float roadEdges = 0;
+        // Decals on the road surfaces ("roadDecals", 0 to 1, 0 off): potholes, patches, cracks, oil stains and
+        // puddles, by surface (Shaders/RoadWear.hlsli); the chance of one in each 5 m cell, times 0.8.
+        float roadDecals = 0;
         std::unique_ptr<ObjectDefinition> Clone() const override { return std::make_unique<TerrainDefinition>(*this); }
     };
 
