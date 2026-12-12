@@ -783,6 +783,17 @@ void TestTerrainSettings()
     Check(static_cast<const SceneData::TerrainDefinition&>(*decaledScene.objects[0]).roadDecals == 0.4f, "road decals did not round-trip");
     decaled["objects"][0]["roadDecals"] = 1.5;
     Reject(decaled.dump(), ".roadDecals");
+    // Road litter: off by default, 0 to 1, round-tripped; its material a "litter" road surface.
+    Check(plain.roadLitter == 0 && !saved["objects"][1].contains("roadLitter"), "road litter was on by default or saved when off");
+    auto littered = Json::parse(json);
+    littered["objects"][0]["roadLitter"] = 0.6;
+    littered["objects"][0]["roadSurfaces"]["litter"] = "grass";
+    const auto litteredScene = SceneData::SerializeScene(SceneData::ParseScene(littered.dump(), "litter"));
+    const auto litteredSaved = SceneData::ParseScene(litteredScene, "litter-saved");
+    const auto& litteredTerrain = static_cast<const SceneData::TerrainDefinition&>(*litteredSaved.objects[0]);
+    Check(litteredTerrain.roadLitter == 0.6f && litteredTerrain.roadSurfaces.count("litter"), "road litter did not round-trip");
+    littered["objects"][0]["roadLitter"] = -0.1;
+    Reject(littered.dump(), ".roadLitter");
 
     // Anti-tiling: off by default (not saved); on with its color drift, round-tripped; bad values rejected.
     Check(!plain.antiTiling && !saved["objects"][1].contains("antiTiling"), "anti-tiling was on by default or saved when off");

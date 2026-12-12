@@ -630,6 +630,16 @@ void ClosestHitShader(inout RayPayload payload, in BuiltInTriangleIntersectionAt
         textureColor.rgb *= wear.rgb;
         mat.specularParams.z *= wear.a;
     }
+    if (HasRoadLitter(mat))
+    {
+        // Needle litter over a road surface (Shaders/RoadWear.hlsli), the ray footprint carried to world space by
+        // barycentrics as for the terrain (road surfaces are world space).
+        const float3 edge1 = sv1.position - sv0.position;
+        const float3 edge2 = sv2.position - sv0.position;
+        ApplyRoadLitter(mat, abs(tangentData.w) - 1, WorldRayOrigin() + WorldRayDirection() * RayTCurrent(),
+            baryDx.x * edge1 + baryDx.y * edge2, baryDy.x * edge1 + baryDy.y * edge2, surfaceNormal, textureColor,
+            mat.specularParams.z, normal);
+    }
     float4 A, D, S;
     ComputeDirectionalLight(mat, textureColor, light, normal, toEye, A, D, S);
     uint cubeWidth, cubeHeight, mipCount;

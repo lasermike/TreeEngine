@@ -634,6 +634,13 @@ float4 ShadeSurface(PS_INPUT input)
         textureColor.rgb *= wear.rgb;
         sampledMaterial.specularParams.z *= wear.a;
     }
+    if (HasRoadLitter(mat))
+    {
+        // Needle litter over a road surface (Shaders/RoadWear.hlsli), its maps over world x and -z.
+        const float gradientScale = exp2(renderScale.x);
+        ApplyRoadLitter(mat, abs(input.TangentW) - 1, input.PosW, ddx(input.PosW) * gradientScale,
+            ddy(input.PosW) * gradientScale, normalize(input.N), textureColor, sampledMaterial.specularParams.z, normal);
+    }
 
     // Only the first light casts a shadow.
     float3 shadow = float3(1.0f, 1.0f, 1.0f);

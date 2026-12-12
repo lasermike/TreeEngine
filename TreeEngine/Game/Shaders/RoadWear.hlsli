@@ -244,4 +244,87 @@ float4 RoadWear(ShaderMaterial material, float across, float3 positionW)
     return result;
 }
 
+// Litter (a terrain's "roadLitter", 0 to 1): fallen needles and bark flakes over the road surfaces, as under a
+// conifer canopy, in soft-edged blotches a few meters across: heaviest at the edges and on the centre strip, thinnest
+// in the wheel tracks, where the surface shows through. The litter is a material of its own in the terrain layer table
+// (see Terrain.hlsli; maps by texture slot, tiling in its UV transform over world x and -z, like a ground layer). A road
+// material names it in biplanarParams.w (layer + 1; .z stays 0, so it isn't a terrain material), and the layer
+// carries the amount in noise.w, so a change is one layer upload.
+static const float RoadLitterScale = 3.0f;          // Meters across the blotches' noise,
+static const float RoadLitterDetail = 0.35f;        // and across their ragged edges'.
+static const float RoadLitterDetailWeight = 0.25f;
+static const float RoadLitterSpeckle = 0.1f;        // Meters across the speckle that breaks up the blotches' edges,
+static const float RoadLitterSpeckleWeight = 0.2f;  // and its share of the noise.
+static const float RoadLitterSoftness = 0.16f;      // How softly a blotch fades into the surface.
+static const float RoadLitterEdge = 0.8f;           // Extra coverage at the edges (times the amount),
+static const float RoadLitterEdgeWidth = 0.2f;      //   fading over this fraction of the width;
+static const float RoadLitterCentre = 0.3f;         // on the centre strip;
+static const float RoadLitterTrack = 0.85f;         // and less in the wheel tracks,
+static const float2 RoadLitterTracks = float2(0.27f, 0.73f);   // at these places across,
+static const float RoadLitterTrackWidth = 0.1f;                // this wide (a fraction of the width).
+
+bool HasRoadLitter(ShaderMaterial material)
+{
+    return material.biplanarParams.z <= 0 && material.biplanarParams.w > 0;
+}
+
+// How much litter covers a point `across` the road (0 to 1).
+float RoadLitterMask(float amount, float across, float3 positionW)
+{
+    if (amount <= 0)
+        return 0;
+    const float a = saturate(across);
+    const float2 t = (a - RoadLitterTracks) / RoadLitterTrackWidth;
+    const float tracks = saturate(exp(-t.x * t.x) + exp(-t.y * t.y));
+    const float c = (a - 0.5f) / RoadLitterTrackWidth;
+    const float centre = exp(-c * c);
+    const float edge = 1 - smoothstep(0.0f, RoadLitterEdgeWidth, min(a, 1 - a));
+    const float coverage = amount * (1 + RoadLitterEdge * edge + RoadLitterCentre * centre - RoadLitterTrack * tracks);
+    // Noise spread over 0 to 1, so the coverage is about the share of the surface covered.
+    const float n = (1 - RoadLitterDetailWeight - RoadLitterSpeckleWeight) * AntiTileNoise(positionW.xz / RoadLitterScale)
+        + RoadLitterDetailWeight * AntiTileNoise(positionW.xz / RoadLitterDetail + 31.7f)
+        + RoadLitterSpeckleWeight * AntiTileNoise(positionW.xz / RoadLitterSpeckle + 57.3f);
+    const float spread = saturate((n - 0.5f) * 2.5f + 0.5f);
+    return smoothstep(spread - RoadLitterSoftness, spread + RoadLitterSoftness, coverage);
+}
+
+// Mixes the litter into a road surface: its texture color (which the road material's Diffuse multiplies later, so
+// the litter's color is divided by it), roughness and shading normal. positionDx/Dy are the position's screen
+// derivatives; surfaceNormal the geometric normal.
+void ApplyRoadLitter(ShaderMaterial material, float across, float3 positionW, float3 positionDx, float3 positionDy,
+    float3 surfaceNormal, inout float4 textureColor, inout float roughness, inout float3 normal)
+{
+    const TerrainLayer layer = terrainLayers[(uint)material.biplanarParams.w - 1];
+    const float mask = RoadLitterMask(layer.noise.w, across, positionW);
+    if (mask <= 0.001f)
+        return;
+    const ShaderMaterial litter = layer.material;
+    const float2 uv = float2(positionW.x, -positionW.z);
+    const float2 dx = float2(positionDx.x, -positionDx.z), dy = float2(positionDy.x, -positionDy.z);
+    float3 color = litter.Diffuse.rgb;
+    if (layer.textures.x >= 0)
+        color *= SampleTerrainTexture((int)layer.textures.x, layer.textures.y > 0, TransformMaterialUv(litter, uv, BaseColorTextureRole),
+            TransformMaterialUvGradient(litter, dx, BaseColorTextureRole), TransformMaterialUvGradient(litter, dy, BaseColorTextureRole)).rgb;
+    color /= max(material.Diffuse.rgb, 1e-3f);
+    float litterRoughness = litter.specularParams.z;
+    if (litter.metallicRoughnessTextures.x >= 0)
+        litterRoughness *= SampleTerrainTexture((int)litter.metallicRoughnessTextures.x, litter.metallicRoughnessTextures.y > 0,
+            TransformMaterialUv(litter, uv, MetallicRoughnessTextureRole), TransformMaterialUvGradient(litter, dx, MetallicRoughnessTextureRole),
+            TransformMaterialUvGradient(litter, dy, MetallicRoughnessTextureRole)).g;
+    textureColor.rgb = lerp(textureColor.rgb, color, mask);
+    roughness = lerp(roughness, litterRoughness, mask);
+    if (litter.normalTextures.x >= 0)
+    {
+        float3 tangentNormal = SampleTerrainTexture((int)litter.normalTextures.x, litter.normalTextures.z > 0,
+            TransformMaterialUv(litter, uv, NormalTextureRole), TransformMaterialUvGradient(litter, dx, NormalTextureRole),
+            TransformMaterialUvGradient(litter, dy, NormalTextureRole)).xyz * 2 - 1;
+        tangentNormal.xy *= litter.normalTextures.y;
+        // The world-aligned frame of the litter's UVs: u along x, v along -z.
+        const float3 tangent = normalize(float3(1, 0, 0) - surfaceNormal * surfaceNormal.x);
+        const float3 bitangent = normalize(float3(0, 0, -1) + surfaceNormal * surfaceNormal.z);
+        const float3 litterNormal = normalize(tangentNormal.x * tangent + tangentNormal.y * bitangent + tangentNormal.z * surfaceNormal);
+        normal = normalize(lerp(normal, litterNormal, mask));
+    }
+}
+
 #endif

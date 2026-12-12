@@ -626,6 +626,17 @@ void Terrain::ApplyRoadWear(ShaderMaterial& material, float profile) const
     material.normalTextures.w = 1 + (profile > 0 ? Params().roadDecals : 0.0f);
     // The worn surfaces are the ones with ragged edges (not paint or trails: trail tiles don't carry the place across).
     material.opticalParams.w = profile > 0 ? Params().roadEdges : 0.0f;
+    // And the ones littered: the litter's layer + 1.
+    material.biplanarParams.w = profile > 0 && m_litterLayer != UINT_MAX ? static_cast<float>(m_litterLayer + 1) : 0.0f;
+}
+
+HRESULT Terrain::SetRoadLitter(RenderManager& renderManager, float litter)
+{
+    Params().roadLitter = (std::max)(0.0f, (std::min)(1.0f, litter));
+    if (m_litterLayer == UINT_MAX)
+        return S_OK;
+    const float amount = Params().roadLitter;
+    return renderManager.UpdateTerrainLayers(m_litterLayer, 1, [amount](TerrainLayerData& layer) { layer.noise.w = amount; });
 }
 
 void Terrain::SetRoadDecals(float decals)
@@ -669,6 +680,7 @@ HRESULT Terrain::InitGraphics(RenderManager& renderManager)
     m_antiTiledMaterials.clear();
     m_wornMaterials.clear();
     m_firstLayer = m_layerCount = 0;
+    m_litterLayer = UINT_MAX;
     if (_params->materials.empty())
         HRR(AddDefaultPbrMaterial(*_params, XMFLOAT4(0.25f, 0.35f, 0.15f, 1), 0.9f, nullptr));
     if (_params->textureFilename.empty())
@@ -740,6 +752,25 @@ HRESULT Terrain::InitGraphics(RenderManager& renderManager)
         renderManager.GetPlatform()->GetIndexBuffer(PRIMITIVE_GEOMETRY_BUFFER), &m_offsets, BASIC_INPUT_LAYOUT, &mesh));
     HRR(renderManager.ReserveRenderUnit(material, mesh, this, &m_renderUnit));
     m_renderUnit->pooledRayTracingGeometry = true;
+
+    // Road litter: a layer of its own in the scene's layer table, which the worn road surfaces point at
+    // (Shaders/RoadWear.hlsli); only for a terrain with roads and litter, so other scenes don't load its maps.
+    if (Params().roadLitter > 0 && !m_roadParts.empty() && Params().loadLitterTextures)
+    {
+        TerrainLayerData litter;
+        litter.material = Params().litterMaterial;
+        const MaterialTextureSources litterMaps = Params().loadLitterTextures();
+        HRR(renderManager.BindMaterialTextures(litterMaps, litter.material));
+        if (litterMaps.roles[BaseColorTextureRole])
+        {
+            LoadedTexture* texture = nullptr;
+            int slot = -1;
+            HRR(renderManager.LoadGltfTexture(*litterMaps.roles[BaseColorTextureRole], &texture, &slot));
+            litter.textures = XMFLOAT4(static_cast<float>(slot), litter.material.specularColor.w, 0, 0);
+        }
+        litter.noise.w = Params().roadLitter;
+        m_litterLayer = renderManager.RegisterTerrainLayers(&litter, 1);
+    }
 
     // Road surfaces: static geometry (the DXR renderer keeps it in its static BLAS); then trail tiles, in their
     // material (the trail part's), drawn with the nodes the terrain selects, so a ray-tracing geometry of their own

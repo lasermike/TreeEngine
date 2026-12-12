@@ -9,7 +9,7 @@
 //                    [--roads FILE]   (grades road beds, shoulders and ditches; needs --source-json with crs, bounds, size)
 //   TerrainTool info DIR
 //   TerrainTool heights DIR --in POINTS --out HEIGHTS     (lines of "x z" in meters -> one height per line)
-//   TerrainTool texture --out PREFIX --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds|barkchips|grasstrail|overgrown
+//   TerrainTool texture --out PREFIX --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds|barkchips|grasstrail|overgrown|needlelitter
 //     [--size 512] [--seed 1]
 //                       (tileable PREFIX_color.png, PREFIX_normal.png and PREFIX_mr.png for terrain layers)
 #include "pch.h"
@@ -500,10 +500,10 @@ namespace
         const std::string out = Text(args, "out"), kind = Text(args, "kind", "grass");
         const int size = int(Number(args, "size", 512));
         static const std::set<std::string> kinds = { "grass", "rock", "snow", "dirt", "asphalt", "gravel", "chipseal",
-            "patchygravel", "padgravel", "dirtweeds", "barkchips", "grasstrail", "overgrown" };
+            "patchygravel", "padgravel", "dirtweeds", "barkchips", "grasstrail", "overgrown", "needlelitter" };
         if (out.empty() || size < 16 || (size & (size - 1)) || !kinds.count(kind))
         {
-            fprintf(stderr, "texture needs --out PREFIX, --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds|barkchips|grasstrail|overgrown and a power-of-two --size\n");
+            fprintf(stderr, "texture needs --out PREFIX, --kind grass|rock|snow|dirt|asphalt|gravel|chipseal|patchygravel|padgravel|dirtweeds|barkchips|grasstrail|overgrown|needlelitter and a power-of-two --size\n");
             return 2;
         }
         const uint32_t seed = uint32_t(Number(args, "seed", 1));
@@ -603,6 +603,25 @@ namespace
                     s = 0.7 * cellShade + 0.25 * TileFbm(noise, u, v, 4, 3);
                     mix[size_t(row) * size + column] = 1 - chip;
                 }
+                else if (kind == "needlelitter")
+                {
+                    // Conifer litter, as on a forest road: fallen needles (thin stretched cells, about 2.5 cm by 8 mm at
+                    // the 2 m tile) in two layers lying across each other, and here and there a darker bark flake, over
+                    // damp duff showing in the gaps.
+                    const double fray = 0.004 * TileFbm(detail, u, v, 128, 2);
+                    double edgeA = 0, shadeA = 0, edgeB = 0, shadeB = 0, edgeF = 0, shadeF = 0;
+                    TileCells(u + fray, v - fray, 80, 240, seed + 41u, edgeA, shadeA);
+                    TileCells(u - fray, v + fray, 240, 80, seed + 53u, edgeB, shadeB);
+                    TileCells(u, v, 40, seed + 67u, edgeF, shadeF);
+                    const double liftA = shadeA + 0.8 * TileFbm(noise, u, v, 8, 2), liftB = shadeB - 0.8 * TileFbm(noise, u, v, 8, 2);
+                    const bool topA = edgeA > 0.04 && (liftA >= liftB || edgeB <= 0.04);
+                    const double edge = topA ? edgeA : edgeB, cellShade = topA ? shadeA : shadeB;
+                    const double needle = std::min(1.0, std::max(0.0, (edge - 0.03) * 14));
+                    const double flake = shadeF > 0.6 ? std::min(1.0, std::max(0.0, (edgeF - 0.06) * 10)) : 0.0;
+                    h = 0.3 * needle + 0.2 * cellShade * needle + 0.4 * flake + 0.1 * TileFbm(detail, u, v, 192, 2);
+                    s = (1 - flake) * (0.6 * cellShade + 0.3 * TileFbm(noise, u, v, 4, 3)) - 0.7 * flake;
+                    mix[size_t(row) * size + column] = (1 - needle) * (1 - flake);
+                }
                 else if (kind == "grasstrail")
                 {
                     // A path worn through grass: short trampled grass, yellowed in places, with bare soil showing in
@@ -644,7 +663,7 @@ namespace
         });
 
         const double bump = kind == "rock" ? 6.0 : kind == "dirt" || kind == "gravel" || kind == "patchygravel" ? 4.0
-            : kind == "padgravel" || kind == "barkchips" ? 3.0 : kind == "grass" || kind == "dirtweeds" || kind == "grasstrail"
+            : kind == "padgravel" || kind == "barkchips" || kind == "needlelitter" ? 3.0 : kind == "grass" || kind == "dirtweeds" || kind == "grasstrail"
             || kind == "overgrown" ? 3.0 : kind == "chipseal" ? 2.5
             : kind == "asphalt" ? 1.0 : 1.5;
         std::vector<uint8_t> color(size_t(size) * size * 4), normal(color.size()), mr(color.size());
@@ -687,6 +706,13 @@ namespace
                     // it, some chips darker; the gaps dark.
                     const double t = std::min(1.0, std::max(0.0, 0.5 + 0.5 * s)), gap = 1 - 0.65 * m;
                     r = (0.28 + 0.27 * t) * gap; g = (0.11 + 0.12 * t) * gap; b = (0.045 + 0.05 * t) * gap; roughness = 0.9;
+                }
+                else if (kind == "needlelitter")
+                {
+                    // Fir needles' red-brown (lighter and redder than the duff they fall on), bark flakes darker, the
+                    // gaps' damp duff dark.
+                    const double t = std::min(1.0, std::max(0.0, 0.5 + 0.5 * s)), gap = 1 - 0.55 * m;
+                    r = (0.21 + 0.22 * t) * gap; g = (0.075 + 0.07 * t) * gap; b = (0.05 + 0.04 * t) * gap; roughness = 0.85;
                 }
                 else if (kind == "grasstrail")
                 {

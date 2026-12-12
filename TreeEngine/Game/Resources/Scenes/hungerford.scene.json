@@ -520,16 +520,16 @@
     },
     "drive-gravel": {
       "baseColor": [
-        2.4,
-        1.25,
-        1.1,
+        0.85,
+        0.86,
+        0.9,
         1
       ],
       "metallic": 0,
       "roughness": 1,
       "textureCoordScale": [
-        0.25,
-        0.25
+        1,
+        1
       ],
       "baseColorTexture": {
         "source": "Terrain/Textures/gravel_color.png"
@@ -587,6 +587,7 @@
         "gravel": "drive-gravel"
       },
       "roadWear": 0.8,
+      "roadLitter": 0.6,
       "roadEdges": 0.12,
       "antiTiling": {
         "variation": 0.2,

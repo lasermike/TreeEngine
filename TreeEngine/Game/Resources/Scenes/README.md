@@ -253,6 +253,12 @@ or GIS elevation data). It requires `source`, the package directory, such as
   one each, by chance (0.8 at density 1); each is a noisy disc of color and roughness (a turned, rough-edged square
   for a patch), kept off the road's edges. Raster and DXR alike; the debug UI's **Road decals** slider changes it
   live. Sizes, looks and the kinds' shares are constants in `Shaders/RoadWear.hlsli`.
+- `roadLitter` (0 to 1, default 0, about the share covered): fallen conifer needles and bark flakes over the road
+  surfaces, as on a forest road: soft blotches a few meters across, broken up at their edges, heaviest along the edges
+  and on the centre strip and thinnest in the wheel tracks. The litter is its own material, mapped over world meters:
+  the built-in `needlelitter` maps tiled every 2 m, or a `"litter"` entry in `roadSurfaces`. It takes one terrain layer
+  slot and three textures, only in a scene with litter. Raster and DXR alike; the debug UI's **Road litter** slider
+  changes it live (from 0, at the next load). Its shape is constants in `Shaders/RoadWear.hlsli`.
 - `transform`: a position only; terrain cannot be rotated or scaled.
 
 Ray-traced camera rays reach `render.farClippingPlane` (at least 200 m) and shadow,
