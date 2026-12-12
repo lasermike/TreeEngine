@@ -60,6 +60,13 @@
         { "time": 0, "position": [2.15, 41.0, -82.05], "rotationDegrees": [5, -90, 0] },
         { "time": 10, "position": [-24, 41.9, -80.2], "rotationDegrees": [5, -110, 0] }
       ]
+    },
+    {
+      "id": "Hungerford-road", "scene": "Hungerford", "type": "pacing", "startTime": 3, "duration": 4, "settleFrames": 30,
+      "camera": [
+        { "time": 0, "position": [2.15, 41.0, -82.05], "rotationDegrees": [35, 0, 0] },
+        { "time": 4, "position": [2.15, 41.0, -84.05], "rotationDegrees": [35, 0, 0] }
+      ]
     }
   ]
 }
