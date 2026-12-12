@@ -306,14 +306,20 @@ void ApplyRoadLitter(inout ShaderMaterial surface, float across, float3 position
     if (layer.textures.x >= 0)
         color = SampleTerrainTexture((int)layer.textures.x, layer.textures.y > 0, TransformMaterialUv(litter, uv, BaseColorTextureRole),
             TransformMaterialUvGradient(litter, dx, BaseColorTextureRole), TransformMaterialUvGradient(litter, dy, BaseColorTextureRole)).rgb;
-    float litterRoughness = litter.specularParams.z;
+    // Metallic (specularParams.y, the map's blue) and roughness (.z, its green), as TerrainSurface blends its layers'.
+    float litterMetallic = litter.specularParams.y, litterRoughness = litter.specularParams.z;
     if (litter.metallicRoughnessTextures.x >= 0)
-        litterRoughness *= SampleTerrainTexture((int)litter.metallicRoughnessTextures.x, litter.metallicRoughnessTextures.y > 0,
+    {
+        const float4 mr = SampleTerrainTexture((int)litter.metallicRoughnessTextures.x, litter.metallicRoughnessTextures.y > 0,
             TransformMaterialUv(litter, uv, MetallicRoughnessTextureRole), TransformMaterialUvGradient(litter, dx, MetallicRoughnessTextureRole),
-            TransformMaterialUvGradient(litter, dy, MetallicRoughnessTextureRole)).g;
+            TransformMaterialUvGradient(litter, dy, MetallicRoughnessTextureRole));
+        litterMetallic *= mr.b;
+        litterRoughness *= mr.g;
+    }
     surface.Diffuse.rgb = lerp(surface.Diffuse.rgb * textureColor.rgb, litter.Diffuse.rgb * color, mask);
     surface.Ambient.rgb = lerp(surface.Ambient.rgb * textureColor.rgb, litter.Ambient.rgb * color, mask);
     textureColor.rgb = 1;
+    surface.specularParams.y = lerp(surface.specularParams.y, litterMetallic, mask);
     surface.specularParams.z = lerp(surface.specularParams.z, litterRoughness, mask);
     if (litter.normalTextures.x >= 0)
     {
