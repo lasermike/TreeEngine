@@ -288,31 +288,33 @@ float RoadLitterMask(float amount, float across, float3 positionW)
     return smoothstep(spread - RoadLitterSoftness, spread + RoadLitterSoftness, coverage);
 }
 
-// Mixes the litter into a road surface: its texture color (which the road material's Diffuse multiplies later, so
-// the litter's color is divided by it), roughness and shading normal. positionDx/Dy are the position's screen
-// derivatives; surfaceNormal the geometric normal.
-void ApplyRoadLitter(ShaderMaterial material, float across, float3 positionW, float3 positionDx, float3 positionDy,
-    float3 surfaceNormal, inout float4 textureColor, inout float roughness, inout float3 normal)
+// Mixes the litter into a road surface: as the terrain does its layers, the base color goes into the surface's
+// Diffuse and Ambient (the road's factors times its texture color, blended with the litter's), so lighting takes a
+// texture color of 1; and its roughness and shading normal. positionDx/Dy are the position's screen derivatives;
+// surfaceNormal the geometric normal.
+void ApplyRoadLitter(inout ShaderMaterial surface, float across, float3 positionW, float3 positionDx, float3 positionDy,
+    float3 surfaceNormal, inout float4 textureColor, inout float3 normal)
 {
-    const TerrainLayer layer = terrainLayers[(uint)material.biplanarParams.w - 1];
+    const TerrainLayer layer = terrainLayers[(uint)surface.biplanarParams.w - 1];
     const float mask = RoadLitterMask(layer.noise.w, across, positionW);
     if (mask <= 0.001f)
         return;
     const ShaderMaterial litter = layer.material;
     const float2 uv = float2(positionW.x, -positionW.z);
     const float2 dx = float2(positionDx.x, -positionDx.z), dy = float2(positionDy.x, -positionDy.z);
-    float3 color = litter.Diffuse.rgb;
+    float3 color = 1;
     if (layer.textures.x >= 0)
-        color *= SampleTerrainTexture((int)layer.textures.x, layer.textures.y > 0, TransformMaterialUv(litter, uv, BaseColorTextureRole),
+        color = SampleTerrainTexture((int)layer.textures.x, layer.textures.y > 0, TransformMaterialUv(litter, uv, BaseColorTextureRole),
             TransformMaterialUvGradient(litter, dx, BaseColorTextureRole), TransformMaterialUvGradient(litter, dy, BaseColorTextureRole)).rgb;
-    color /= max(material.Diffuse.rgb, 1e-3f);
     float litterRoughness = litter.specularParams.z;
     if (litter.metallicRoughnessTextures.x >= 0)
         litterRoughness *= SampleTerrainTexture((int)litter.metallicRoughnessTextures.x, litter.metallicRoughnessTextures.y > 0,
             TransformMaterialUv(litter, uv, MetallicRoughnessTextureRole), TransformMaterialUvGradient(litter, dx, MetallicRoughnessTextureRole),
             TransformMaterialUvGradient(litter, dy, MetallicRoughnessTextureRole)).g;
-    textureColor.rgb = lerp(textureColor.rgb, color, mask);
-    roughness = lerp(roughness, litterRoughness, mask);
+    surface.Diffuse.rgb = lerp(surface.Diffuse.rgb * textureColor.rgb, litter.Diffuse.rgb * color, mask);
+    surface.Ambient.rgb = lerp(surface.Ambient.rgb * textureColor.rgb, litter.Ambient.rgb * color, mask);
+    textureColor.rgb = 1;
+    surface.specularParams.z = lerp(surface.specularParams.z, litterRoughness, mask);
     if (litter.normalTextures.x >= 0)
     {
         float3 tangentNormal = SampleTerrainTexture((int)litter.normalTextures.x, litter.normalTextures.z > 0,
@@ -320,8 +322,9 @@ void ApplyRoadLitter(ShaderMaterial material, float across, float3 positionW, fl
             TransformMaterialUvGradient(litter, dy, NormalTextureRole)).xyz * 2 - 1;
         tangentNormal.xy *= litter.normalTextures.y;
         // The world-aligned frame of the litter's UVs: u along x, v along -z.
-        const float3 tangent = normalize(float3(1, 0, 0) - surfaceNormal * surfaceNormal.x);
-        const float3 bitangent = normalize(float3(0, 0, -1) + surfaceNormal * surfaceNormal.z);
+        float3 tangent = normalize(float3(1, 0, 0) - surfaceNormal * surfaceNormal.x);
+        float3 bitangent = normalize(float3(0, 0, -1) + surfaceNormal * surfaceNormal.z);
+        TransformNormalBasis(litter, tangent, bitangent);   // A rotated or mirrored normal map's frame turns with it.
         const float3 litterNormal = normalize(tangentNormal.x * tangent + tangentNormal.y * bitangent + tangentNormal.z * surfaceNormal);
         normal = normalize(lerp(normal, litterNormal, mask));
     }
