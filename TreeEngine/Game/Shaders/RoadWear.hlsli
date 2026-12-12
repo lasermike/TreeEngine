@@ -321,6 +321,8 @@ void ApplyRoadLitter(inout ShaderMaterial surface, float across, float3 position
     textureColor.rgb = 1;
     surface.specularParams.y = lerp(surface.specularParams.y, litterMetallic, mask);
     surface.specularParams.z = lerp(surface.specularParams.z, litterRoughness, mask);
+    // The litter's normal: its map's, or without one the geometric normal (as TerrainSurface does for a layer).
+    float3 litterNormal = surfaceNormal;
     if (litter.normalTextures.x >= 0)
     {
         float3 tangentNormal = SampleTerrainTexture((int)litter.normalTextures.x, litter.normalTextures.z > 0,
@@ -331,9 +333,9 @@ void ApplyRoadLitter(inout ShaderMaterial surface, float across, float3 position
         float3 tangent = normalize(float3(1, 0, 0) - surfaceNormal * surfaceNormal.x);
         float3 bitangent = normalize(float3(0, 0, -1) + surfaceNormal * surfaceNormal.z);
         TransformNormalBasis(litter, tangent, bitangent);   // A rotated or mirrored normal map's frame turns with it.
-        const float3 litterNormal = normalize(tangentNormal.x * tangent + tangentNormal.y * bitangent + tangentNormal.z * surfaceNormal);
-        normal = normalize(lerp(normal, litterNormal, mask));
+        litterNormal = normalize(tangentNormal.x * tangent + tangentNormal.y * bitangent + tangentNormal.z * surfaceNormal);
     }
+    normal = normalize(lerp(normal, litterNormal, mask));
 }
 
 #endif
