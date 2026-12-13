@@ -1324,6 +1324,21 @@ void RenderManager::BuildShadowTransform()
         up = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
     const XMMATRIX lightView = XMMatrixLookToLH(XMVectorZero(), lightDir, up);
 
+    // Whether the far cascades may reuse last frame's: the same light, setup and shadow map, and the platform able to
+    // clear just the redrawn quadrants.
+    XMFLOAT3 lightDirection;
+    XMStoreFloat3(&lightDirection, lightDir);
+    const int interval = std::max(m_settings->m_shadowFarCascadeInterval, 1);
+    const bool reusable = data.shadowPartialClear && interval > 1 && m_shadowCascadesDrawn == cascades
+        && m_shadowDistanceDrawn == m_settings->m_shadowDistance && m_shadowMapDrawn == data.pShadowMap
+        && lightDirection.x == m_shadowLightDirection.x && lightDirection.y == m_shadowLightDirection.y
+        && lightDirection.z == m_shadowLightDirection.z;
+    m_shadowLightDirection = lightDirection;
+    m_shadowCascadesDrawn = cascades;
+    m_shadowDistanceDrawn = m_settings->m_shadowDistance;
+    m_shadowMapDrawn = data.pShadowMap;
+    ++m_shadowFrame;
+
     // The scene's lowest light-space depth: where casters can start.
     float sceneNear = FLT_MAX;
     for (int corner = 0; corner < 8; ++corner)
@@ -1379,6 +1394,22 @@ void RenderManager::BuildShadowTransform()
         const XMMATRIX box = XMMatrixOrthographicOffCenterLH(lightCenter.x - radius, lightCenter.x + radius,
             lightCenter.y - radius, lightCenter.y + radius, casterNear, lightCenter.z + radius);
 
+        // A far cascade not due this frame keeps what it was drawn with, unless its box has moved or changed size.
+        if (cascade > 0 && reusable && (m_shadowFrame % interval) != (cascade - 1) % interval)
+        {
+            const XMFLOAT3& old = m_shadowCascadeCenter[cascade];
+            const float moved = sqrtf((lightCenter.x - old.x) * (lightCenter.x - old.x)
+                + (lightCenter.y - old.y) * (lightCenter.y - old.y) + (lightCenter.z - old.z) * (lightCenter.z - old.z));
+            if (radius == m_shadowCascadeRadius[cascade] && moved < 0.25f * radius)
+            {
+                data.shadowCascadeDrawn[cascade] = false;
+                continue;
+            }
+        }
+        data.shadowCascadeDrawn[cascade] = true;
+        m_shadowCascadeCenter[cascade] = lightCenter;
+        m_shadowCascadeRadius[cascade] = radius;
+
         data.cascadeTexel[cascade] = texel;
         data.cascadeDepthRange[cascade] = lightCenter.z + radius - casterNear;
         XMStoreFloat4x4(&data.cascadeView[cascade], lightView);
@@ -1397,6 +1428,8 @@ void RenderManager::DrawSceneToShadowMap()
     // UpdateViewProjection).
     for (UINT cascade = 0; cascade < m_renderData.shadowCascadeCount; ++cascade)
     {
+        if (!m_renderData.shadowCascadeDrawn[cascade])
+            continue;   // Reused from an earlier frame (BuildShadowTransform).
         m_renderData.shadowCascade = cascade;
         XMFLOAT4X4 viewProjection;
         XMStoreFloat4x4(&viewProjection, XMLoadFloat4x4(&m_renderData.cascadeView[cascade]) * XMLoadFloat4x4(&m_renderData.cascadeProj[cascade]));

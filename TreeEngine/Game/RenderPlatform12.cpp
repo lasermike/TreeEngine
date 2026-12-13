@@ -1139,6 +1139,7 @@ HRESULT RenderPlatform12::InitGameLevelGraphics(UINT maxInstances, bool useShado
     if (useShadowMaps)
     {
         D3D12_CPU_DESCRIPTOR_HANDLE shadowDsv = m_dsvHeap.hCPU(ShadowDsv_HeapOffset);
+        m_renderData->shadowPartialClear = true;  // Clears only the redrawn cascades' quadrants (see below).
         m_renderData->pShadowMap = new ShadowMap(GetDevice(),
             m_descriptorHeap.hCPU(ShadowSrv_HeapOffset),
             m_descriptorHeap.hGPU(ShadowSrv_HeapOffset),
@@ -6461,7 +6462,16 @@ HRESULT RenderPlatform12::SetRenderPhase(RenderState state)
             D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_DEPTH_WRITE);
         GetCommandList()->ResourceBarrier(1, &toWriteBarrier);
 
-        m_renderData->pShadowMap->BindDsvAndSetNullRenderTarget(GetCommandList());
+        // Clear the quadrants of the cascades drawn this frame; the others keep an earlier frame's.
+        D3D12_RECT rects[RenderData::MaxShadowCascades];
+        UINT rectCount = 0;
+        const LONG size = static_cast<LONG>(m_renderData->pShadowMap->Width() / 2);
+        for (UINT cascade = 0; cascade < RenderData::MaxShadowCascades; ++cascade)
+            if (cascade >= m_renderData->shadowCascadeCount || m_renderData->shadowCascadeDrawn[cascade])
+                rects[rectCount++] = { static_cast<LONG>(cascade % 2) * size, static_cast<LONG>(cascade / 2) * size,
+                    static_cast<LONG>(cascade % 2 + 1) * size, static_cast<LONG>(cascade / 2 + 1) * size };
+        m_renderData->pShadowMap->BindDsvAndSetNullRenderTarget(GetCommandList(),
+            rectCount == RenderData::MaxShadowCascades ? nullptr : rects, rectCount);
 
         break;
     }

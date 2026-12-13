@@ -22,7 +22,8 @@ param(
     # Anti-aliasing for every test, overriding scenes.json: none, smaa, taa, fsr or dlss.
     [ValidateSet('none', 'smaa', 'taa', 'fsr', 'dlss')][string]$Antialiasing,
     # Scene resolution as a fraction of -Width x -Height; below 1, TAA upscales (other modes render native).
-    [ValidateRange(0.25, 1.0)][double]$RenderScale = 1.0
+    [ValidateRange(0.25, 1.0)][double]$RenderScale = 1.0,
+    [hashtable]$RequestOverrides = @{}
 )
 
 # Runs the tests in scenes.json and writes the results to
@@ -246,6 +247,7 @@ for ($run = 1; $run -le $Runs; $run++) {
                 opacityMicromaps = (-not $DisableOpacityMicromaps); antialiasing = $test.antialiasing
                 renderScale = $RenderScale; report = $reportPath; performance = $performance
             }
+            foreach ($key in $RequestOverrides.Keys) { $request[$key] = $RequestOverrides[$key] }
             $requestPath = Join-Path $jobDirectory 'request.json'
             [IO.File]::WriteAllText($requestPath, ($request | ConvertTo-Json -Depth 6), $utf8)
             # Steady jobs keep "scene" = the test id (the same as the scene id), so older runs line up.

@@ -50,7 +50,8 @@ public:
     D3D12_GPU_DESCRIPTOR_HANDLE DepthMapSRVGpu() { return mDepthMapSRVGpu; }
     ID3D12Resource* DepthMapBuffer() { return mDepthMap; }
 
-	void BindDsvAndSetNullRenderTarget(ID3D12GraphicsCommandList* cmdList);
+	// Clears the depth: all of it, or only `rects` (the quadrants of the cascades being redrawn) when given.
+	void BindDsvAndSetNullRenderTarget(ID3D12GraphicsCommandList* cmdList, const D3D12_RECT* rects = nullptr, UINT rectCount = 0);
 #elif defined(TREE3D11)
 	ID3D11ShaderResourceView* DepthMapSRV() { return mDepthMapSRV; }
 	ID3D11Texture2D* DepthMapBuffer() { return mDepthMap; }

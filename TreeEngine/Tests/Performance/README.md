@@ -31,6 +31,7 @@ There are two kinds of test:
 | `-DisableOpacityMicromaps` | off | Ray trace leaves without opacity micromaps, to measure what they save (see the scenes README). |
 | `-Antialiasing` | from `scenes.json` | `none`, `smaa`, `taa`, `fsr` or `dlss`, for every test in the run. |
 | `-RenderScale` | 1 | Scene resolution as a fraction of `-Width` x `-Height`; below 1, `taa`, `fsr` and `dlss` upscale (other modes render native). |
+| `-RequestOverrides` | none | A hashtable of render-test request fields to set on every job, for experiments, such as `@{ shadowMinCasterTexels = 128.0; shadowCascades = 2 }` (fields in `TreeClassic/RenderTestCapture.cpp`). Label such runs so they aren't mistaken for the defaults. |
 
 Close other GPU-heavy programs first. The script measures whatever else the machine is doing.
 

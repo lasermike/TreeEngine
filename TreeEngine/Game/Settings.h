@@ -33,6 +33,14 @@ public:
     // Three by default: each cascade redraws its casters (about 0.3-0.45 ms in AI Tree and Forest), and two already
     // give crisp leaf shadows close up.
     int m_shadowCascades = 3;
+    // The cascades after the first are redrawn once every this many frames, in turn (with 2 and three cascades, the
+    // second on even frames and the third on odd), and reused between: a far cascade's box moves a texel at a time as
+    // the camera does, and its shadows a frame late at that distance don't show. The shader reads each cascade with
+    // the matrices it was drawn with, so a reused one stays correct for still casters. A cascade whose box has moved
+    // a quarter of its size, a changed light or cascade setup, and the first frame redraw everything. 1 redraws every
+    // cascade every frame. Hungerford (raster, 1280x720): 1 -> 2 took the shadow pass from 6.45 to 4.9 ms GPU (road
+    // view 7.5 -> 5.0); 3 to 3.9 (4.8).
+    int m_shadowFarCascadeInterval = 2;
     float m_shadowDistance = 150.0f;
     // A caster smaller than this many of a cascade's texels (its bounds' largest side) isn't drawn into that cascade:
     // its shadow there would be a few texels. 0 draws every caster into every cascade it reaches.

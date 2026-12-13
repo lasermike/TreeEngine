@@ -1,0 +1,7 @@
+﻿"test","scene","mode","run","success","processMs","frameP50Ms","frameP90Ms","frameP99Ms","frameMaxMs","frameMeanMs","spikes","over33Ms","spikeExcessMs","rebuiltBLASFrames","maxBlasCpuMs"
+"Hungerford-road","Hungerford","raster","1","True","6265.0267","11.3534","12.0512","12.9875","13.6437","11.4473791666667","0","0","0","0","0"
+"Hungerford-road","Hungerford","raytracing","1","True","7509.3947","15.67","17.183","21.6937","27.4024","16.00270125","0","0","0","1","7.0216"
+"Hungerford-road","Hungerford","raster","2","True","6203.6443","11.5465","12.5173","15.7942","17.8942","11.7498783333333","0","0","0","0","0"
+"Hungerford-road","Hungerford","raytracing","2","True","7486.4541","15.7245","17.3115","19.8081","19.9772","15.9801083333333","0","0","0","1","4.5865"
+"Hungerford-road","Hungerford","raster","3","True","6636.0916","11.711","15.2898","18.5704","21.1118","12.5931183333333","0","0","0","0","0"
+"Hungerford-road","Hungerford","raytracing","3","True","8020.3165","16.3452","23.0502","29.8796","32.274","17.71859","0","0","0","1","7.7867"
