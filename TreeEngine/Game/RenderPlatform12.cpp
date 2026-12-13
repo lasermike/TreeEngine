@@ -1140,6 +1140,7 @@ HRESULT RenderPlatform12::InitGameLevelGraphics(UINT maxInstances, bool useShado
     {
         D3D12_CPU_DESCRIPTOR_HANDLE shadowDsv = m_dsvHeap.hCPU(ShadowDsv_HeapOffset);
         m_renderData->shadowPartialClear = true;  // Clears only the redrawn cascades' quadrants (see below).
+        ++m_renderData->shadowMapGeneration;     // A new map: no cascade in it is drawn yet.
         m_renderData->pShadowMap = new ShadowMap(GetDevice(),
             m_descriptorHeap.hCPU(ShadowSrv_HeapOffset),
             m_descriptorHeap.hGPU(ShadowSrv_HeapOffset),

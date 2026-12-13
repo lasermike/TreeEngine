@@ -181,7 +181,7 @@ class RenderManager : public IRenderFrame
     XMFLOAT3 m_shadowLightDirection = XMFLOAT3(0, 0, 0);
     UINT m_shadowCascadesDrawn = 0;         // The cascade count they were drawn for; 0 before the first.
     float m_shadowDistanceDrawn = 0;
-    const void* m_shadowMapDrawn = nullptr; // The shadow map they're in (a new one starts empty).
+    UINT m_shadowMapDrawn = 0;              // RenderData::shadowMapGeneration of the map they're in (0: none yet).
     UINT m_shadowFrame = 0;
     void DrawSceneToShadowMap();
 

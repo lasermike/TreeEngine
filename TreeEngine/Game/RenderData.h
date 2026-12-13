@@ -232,6 +232,8 @@ struct RenderData : SceneRenderSettings
     bool                shadowCascadeDrawn[MaxShadowCascades] = { true, true, true, true };
     // Whether the platform clears only the drawn cascades' quadrants (D3D12); without it every cascade is drawn.
     bool                shadowPartialClear = false;
+    // Counts the shadow maps the platform has made (a new one starts empty, even at an old one's address).
+    UINT                shadowMapGeneration = 0;
     // The scene's bounds (SceneRoot::Update), which shadow casters can't lie outside.
     XMFLOAT3            sceneBoxMin = XMFLOAT3(0, 0, 0);
     XMFLOAT3            sceneBoxMax = XMFLOAT3(0, 0, 0);

@@ -1330,13 +1330,13 @@ void RenderManager::BuildShadowTransform()
     XMStoreFloat3(&lightDirection, lightDir);
     const int interval = std::max(m_settings->m_shadowFarCascadeInterval, 1);
     const bool reusable = data.shadowPartialClear && interval > 1 && m_shadowCascadesDrawn == cascades
-        && m_shadowDistanceDrawn == m_settings->m_shadowDistance && m_shadowMapDrawn == data.pShadowMap
+        && m_shadowDistanceDrawn == m_settings->m_shadowDistance && m_shadowMapDrawn == data.shadowMapGeneration
         && lightDirection.x == m_shadowLightDirection.x && lightDirection.y == m_shadowLightDirection.y
         && lightDirection.z == m_shadowLightDirection.z;
     m_shadowLightDirection = lightDirection;
     m_shadowCascadesDrawn = cascades;
     m_shadowDistanceDrawn = m_settings->m_shadowDistance;
-    m_shadowMapDrawn = data.pShadowMap;
+    m_shadowMapDrawn = data.shadowMapGeneration;
     ++m_shadowFrame;
 
     // The scene's lowest light-space depth: where casters can start.
