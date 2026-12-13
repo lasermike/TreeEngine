@@ -452,6 +452,14 @@ void InstantiateScene(const SceneData::SceneDefinition& definition, SceneRoot& s
                 }
                 parameters->loadRoadMaterialTextures = [materials, terrainId, sceneFilename](Roads::Part part)
                     { return RuntimeMaterialTextures(materials[static_cast<size_t>(part)], terrainId, sceneFilename); };
+                // The road litter (roadLitter): the needlelitter maps, tiled every 2 m over world meters, or the
+                // scene's "litter" surface.
+                SceneData::MaterialDefinition litter = surface("litter", "needlelitter");
+                if (!terrain.roadSurfaces.count("litter"))
+                    litter.textureCoordScale = XMFLOAT2(0.5f, 0.5f);
+                parameters->litterMaterial = RuntimeMaterial(litter);
+                parameters->loadLitterTextures = [litter, terrainId, sceneFilename]()
+                    { return RuntimeMaterialTextures(litter, terrainId, sceneFilename); };
             }
             parameters->lodRange = terrain.lodRange;
             parameters->antiTiling = terrain.antiTiling;
@@ -460,6 +468,7 @@ void InstantiateScene(const SceneData::SceneDefinition& definition, SceneRoot& s
             parameters->roadWear = terrain.roadWear;
             parameters->roadEdges = terrain.roadEdges;
             parameters->roadDecals = terrain.roadDecals;
+            parameters->roadLitter = terrain.roadLitter;
             parameters->slots = static_cast<UINT>(terrain.slots);
             if (terrain.hasMaterial)
             {
@@ -891,6 +900,7 @@ SceneData::SceneDefinition CaptureScene(const SceneData::SceneDefinition& author
             terrain.roadWear = terrainParams.roadWear;
             terrain.roadEdges = terrainParams.roadEdges;
             terrain.roadDecals = terrainParams.roadDecals;
+            terrain.roadLitter = terrainParams.roadLitter;
             terrain.layers.clear();
             terrain.hasMaterial = false;
             if (!terrainParams.layers.empty())

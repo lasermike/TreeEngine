@@ -54,6 +54,9 @@ public:
     // A road surface's maps (by Roads::Part), loaded only for the surfaces the roads draw (a roads file without a
     // surface needs none of its maps installed). An error loading them is the roads' error.
     std::function<MaterialTextureSources(Roads::Part)> loadRoadMaterialTextures;
+    // The road litter's material (TerrainDefinition::roadLitter), its maps over world meters, loaded only with litter.
+    ShaderMaterial litterMaterial;
+    std::function<MaterialTextureSources()> loadLitterTextures;
     // Loads a roadside prop model (Models/Roadside/<name>.glb), asked once for each model the roads file's props
     // use; null (or a null result, for a model that isn't installed) draws none of that model's props.
     std::function<std::shared_ptr<GltfAsset>(Roads::PropModel)> loadPropModel;
@@ -66,6 +69,7 @@ public:
     float roadWear = 0;             // TerrainDefinition::roadWear.
     float roadEdges = 0;            // TerrainDefinition::roadEdges.
     float roadDecals = 0;           // TerrainDefinition::roadDecals.
+    float roadLitter = 0;           // TerrainDefinition::roadLitter.
     UINT slots = 512;               // Vertex pool size, in nodes.
 };
 
@@ -146,6 +150,10 @@ public:
     // Road decals (TerrainDefinition::roadDecals), changed live.
     float RoadDecals() const { return Params().roadDecals; }
     void SetRoadDecals(float decals);
+    // Road litter (TerrainDefinition::roadLitter), changed live in a scene that loads with it (its layer and maps are
+    // made at load; from 0, at the next load).
+    float RoadLitter() const { return Params().roadLitter; }
+    HRESULT SetRoadLitter(RenderManager& renderManager, float litter);
 
     // This frame's selection, for profiling and tests.
     UINT SelectedNodes() const { return static_cast<UINT>(m_selected.size()); }
@@ -190,6 +198,7 @@ private:
     std::vector<std::pair<Material*, float>> m_wornMaterials;
     void ApplyRoadWear(ShaderMaterial& material, float profile) const;
     UINT m_firstLayer = 0, m_layerCount = 0;
+    UINT m_litterLayer = UINT_MAX;  // The road litter's layer in the scene's layer table (UINT_MAX for none).
     float Distance(const Node& node, const XMFLOAT3& eye) const;
     // Whether a node is resident (marking it needed or prefetched), loading it now when synchronous (needed nodes
     // only), else asking the loader for it.

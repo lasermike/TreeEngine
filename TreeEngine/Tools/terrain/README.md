@@ -10,7 +10,7 @@ them.
 | `TerrainTool pack` | Packs a height raster: 16-bit PNG, or RAW float32/uint16/int16. |
 | `TerrainTool info` | Prints a package's manifest and reads every block. |
 | `TerrainTool heights` | Samples heights at points (bilinear on the finest level), for placing objects. |
-| `TerrainTool texture` | Tileable procedural maps for terrain material layers and road surfaces: `grass`, `rock`, `snow`, `dirt`, `asphalt`, `gravel`, `chipseal`, `patchygravel`, `padgravel`, `dirtweeds`, and for trails `barkchips`, `grasstrail`, `overgrown`. |
+| `TerrainTool texture` | Tileable procedural maps for terrain material layers and road surfaces: `grass`, `rock`, `snow`, `dirt`, `asphalt`, `gravel`, `chipseal`, `patchygravel`, `padgravel`, `dirtweeds`, for trails `barkchips`, `grasstrail`, `overgrown`, and `needlelitter` (road litter). |
 | `import_heightmap.py` | GIS import: reprojects, crops and resamples with GDAL, then runs `TerrainTool pack`. |
 
 Build TerrainTool with `msbuild Tools\terrain\TerrainTool.vcxproj -p:Configuration=Release -p:Platform=x64`. It is not
@@ -327,7 +327,7 @@ graded one.
 metallic 0 in B), all tiling seamlessly, for a terrain layer's material. `Game/Resources/Terrain/Textures` holds a set
 made this way (seed 3, 512 px); terrains with roads use its maps for their surfaces: `asphalt` (paved), `gravel`,
 `chipseal`, `patchygravel`, `padgravel` and `dirtweeds` (dirt); for trails `dirt`, `barkchips`, `grasstrail` and
-`overgrown`. Each surface a scene draws takes three of its 64 textures. These are stand-ins until
+`overgrown`; and `needlelitter` for a scene's `roadLitter`. Each surface a scene draws takes three of its 64 textures. These are stand-ins until
 photos of the real surfaces replace them (`specs/road-materials.md`). A surface's maps load only if the roads draw it.
 
 ## Package format (version 1)

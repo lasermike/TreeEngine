@@ -220,7 +220,7 @@ namespace SceneData
         int slots = 512;            // Nodes resident at once (each about 215 KB of vertex buffer).
         // Materials in place of the built-in road surfaces, by name: "asphalt" (paved and paved-unmarked), "gravel",
         // "chip-seal", "gravel-patchy", "pad-gravel", "dirt"; trails: "trail" (dirt), "trail-bark-chip",
-        // "trail-grass", "trail-overgrown".
+        // "trail-grass", "trail-overgrown"; and "litter" (see roadLitter; its maps tile over world meters).
         std::map<std::string, MaterialDefinition> roadSurfaces;
         // Anti-tiling ("antiTiling": {"variation": 0.2, "variationSize": 40}) for the ground layers and road surfaces
         // (not the lane markings): their maps are sampled at two offsets blended by noise, so the repeat doesn't show;
@@ -239,6 +239,11 @@ namespace SceneData
         // Decals on the road surfaces ("roadDecals", 0 to 1, 0 off): potholes, patches, cracks, oil stains and
         // puddles, by surface (Shaders/RoadWear.hlsli); the chance of one in each 5 m cell, times 0.8.
         float roadDecals = 0;
+        // Needle litter over the road surfaces ("roadLitter", 0 to 1, 0 off; about the share it covers): fallen
+        // needles and bark flakes in soft blotches, heaviest at the edges and on the centre strip, thinnest in the wheel
+        // tracks (Shaders/RoadWear.hlsli). Its material is the "litter" road surface (built in: the needlelitter maps,
+        // tiled every 2 m).
+        float roadLitter = 0;
         std::unique_ptr<ObjectDefinition> Clone() const override { return std::make_unique<TerrainDefinition>(*this); }
     };
 

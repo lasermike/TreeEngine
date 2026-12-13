@@ -1950,6 +1950,11 @@ HRESULT Game::UpdateDebugUI(ImGuiContext* imGuiContext)
                         float roadDecals = terrain.RoadDecals();
                         if (ImGui::SliderFloat("Road decals", &roadDecals, 0, 1, "%.2f"))
                             terrain.SetRoadDecals(roadDecals);
+                        // Needle litter over the road surfaces, live in a scene that loads with some.
+                        float roadLitter = terrain.RoadLitter();
+                        if (ImGui::SliderFloat("Road litter", &roadLitter, 0, 1, "%.2f")
+                            && FAILED(terrain.SetRoadLitter(m_renderManager, roadLitter)))
+                            m_sceneError = "The terrain's road litter could not be updated";
                         ShowPropEditor(terrain, prefix);
                     }
                     if (params.generatorType == ModelGeneratorType)

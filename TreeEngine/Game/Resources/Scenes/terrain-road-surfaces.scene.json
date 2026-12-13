@@ -135,6 +135,7 @@
       "lodRange": 2,
       "roadWear": 1,
       "roadDecals": 1,
+      "roadLitter": 0.5,
       "roadEdges": 0.15,
       "slots": 64,
       "layers": [
