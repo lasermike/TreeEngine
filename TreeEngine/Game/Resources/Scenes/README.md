@@ -248,6 +248,11 @@ or GIS elevation data). It requires `source`, the package directory, such as
   surface; DXR cuts it in the any-hit shader, so those surfaces are no longer flagged opaque (about 0.03 ms in
   Hungerford). Live in the debug UI (**Road edges**); in DXR a change from or to 0 applies at the next scene load.
   Tuning constants are at the top of `Shaders/RoadWear.hlsli`.
+- `roadDecals` (0 to 1, default 0): decals on the road surfaces: potholes, patches, cracks, oil stains and puddles on
+  paved roads and chip seal; potholes and puddles on gravel and dirt. A grid of 5 m cells in world x/z holds at most
+  one each, by chance (0.8 at density 1); each is a noisy disc of color and roughness (a turned, rough-edged square
+  for a patch), kept off the road's edges. Raster and DXR alike; the debug UI's **Road decals** slider changes it
+  live. Sizes, looks and the kinds' shares are constants in `Shaders/RoadWear.hlsli`.
 - `transform`: a position only; terrain cannot be rotated or scaled.
 
 Ray-traced camera rays reach `render.farClippingPlane` (at least 200 m) and shadow,

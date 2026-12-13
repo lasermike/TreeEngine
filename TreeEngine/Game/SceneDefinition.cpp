@@ -840,7 +840,7 @@ namespace SceneData
                 }
                 else if (type == "terrain")
                 {
-                    Fields(value, path, { "id", "type", "transform", "source", "roads", "roadSurfaces", "material", "layers", "textureCoordScale", "lodRange", "slots", "antiTiling", "roadWear", "roadEdges" });
+                    Fields(value, path, { "id", "type", "transform", "source", "roads", "roadSurfaces", "material", "layers", "textureCoordScale", "lodRange", "slots", "antiTiling", "roadWear", "roadEdges", "roadDecals" });
                     auto terrain = std::make_unique<TerrainDefinition>();
                     if (!value.contains("source")) Invalid(path + ".source", "required property");
                     terrain->source = String(value["source"], path + ".source");
@@ -957,6 +957,8 @@ namespace SceneData
                     }
                     if (value.contains("roadWear"))
                         terrain->roadWear = UnitNumber(value["roadWear"], path + ".roadWear");
+                    if (value.contains("roadDecals"))
+                        terrain->roadDecals = UnitNumber(value["roadDecals"], path + ".roadDecals");
                     if (value.contains("roadEdges"))
                     {
                         terrain->roadEdges = Number(value["roadEdges"], path + ".roadEdges");
@@ -1361,6 +1363,8 @@ namespace SceneData
                     value["roadWear"] = terrain.roadWear;
                 if (terrain.roadEdges > 0)
                     value["roadEdges"] = terrain.roadEdges;
+                if (terrain.roadDecals > 0)
+                    value["roadDecals"] = terrain.roadDecals;
                 break;
             }
             default: throw std::runtime_error("Cannot serialize unsupported scene object");

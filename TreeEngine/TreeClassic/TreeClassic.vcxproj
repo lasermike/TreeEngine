@@ -157,6 +157,7 @@
     <CustomBuild Include="$(SolutionDir)\Game\Shaders\Tree.hlsl">
       <Command>call $(SolutionDir)\Game\Shaders\buildShaders.bat "$(ShaderCompiler)" $(OutDir) "$(LayoutDir)Image\Loose" "%(FullPath)" "$(Platform)" "$(Configuration)" shaderFiles.txt</Command>
       <Command Condition="'$(Platform)'=='x64' And ('$(Configuration)'=='Debug' Or '$(Configuration)'=='Release')">call "$(SolutionDir)Game\Shaders\buildShaders.bat" "$(ShaderCompiler)" "$(OutDir)" "$(OutDir)Image\Loose" "%(FullPath)" "$(Platform)" "$(Configuration)" shaderFiles.txt</Command>
+      <AdditionalInputs>$(SolutionDir)Game\Shaders\Materials.fx;$(SolutionDir)Game\Shaders\SharedTypes.hlsli;$(SolutionDir)Game\Shaders\Terrain.hlsli;$(SolutionDir)Game\Shaders\AntiTiling.hlsli;$(SolutionDir)Game\Shaders\RoadWear.hlsli;%(AdditionalInputs)</AdditionalInputs>
       <Outputs>$(OutDir)\%(Filename)%(Extension).txt</Outputs>
     </CustomBuild>
     <CustomBuild Include="$(SolutionDir)\Game\Shaders\Blur.hlsl">

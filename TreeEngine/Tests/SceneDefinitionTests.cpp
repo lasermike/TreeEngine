@@ -775,6 +775,14 @@ void TestTerrainSettings()
     Check(static_cast<const SceneData::TerrainDefinition&>(*edgedScene.objects[0]).roadEdges == 0.15f, "road edges did not round-trip");
     edged["objects"][0]["roadEdges"] = 0.5;
     Reject(edged.dump(), ".roadEdges");
+    // Road decals: off by default, 0 to 1, round-tripped.
+    Check(plain.roadDecals == 0 && !saved["objects"][1].contains("roadDecals"), "road decals were on by default or saved when off");
+    auto decaled = Json::parse(json);
+    decaled["objects"][0]["roadDecals"] = 0.4;
+    const auto decaledScene = SceneData::ParseScene(SceneData::SerializeScene(SceneData::ParseScene(decaled.dump(), "decals")), "decals-saved");
+    Check(static_cast<const SceneData::TerrainDefinition&>(*decaledScene.objects[0]).roadDecals == 0.4f, "road decals did not round-trip");
+    decaled["objects"][0]["roadDecals"] = 1.5;
+    Reject(decaled.dump(), ".roadDecals");
 
     // Anti-tiling: off by default (not saved); on with its color drift, round-tripped; bad values rejected.
     Check(!plain.antiTiling && !saved["objects"][1].contains("antiTiling"), "anti-tiling was on by default or saved when off");

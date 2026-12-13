@@ -65,6 +65,7 @@ public:
     float variationSize = 40;
     float roadWear = 0;             // TerrainDefinition::roadWear.
     float roadEdges = 0;            // TerrainDefinition::roadEdges.
+    float roadDecals = 0;           // TerrainDefinition::roadDecals.
     UINT slots = 512;               // Vertex pool size, in nodes.
 };
 
@@ -142,6 +143,9 @@ public:
     // geometry is next rebuilt (a new scene), as its opaque flag is set then.
     float RoadEdges() const { return Params().roadEdges; }
     void SetRoadEdges(float edges);
+    // Road decals (TerrainDefinition::roadDecals), changed live.
+    float RoadDecals() const { return Params().roadDecals; }
+    void SetRoadDecals(float decals);
 
     // This frame's selection, for profiling and tests.
     UINT SelectedNodes() const { return static_cast<UINT>(m_selected.size()); }
