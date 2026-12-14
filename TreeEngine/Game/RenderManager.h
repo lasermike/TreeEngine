@@ -174,6 +174,15 @@ class RenderManager : public IRenderFrame
     HRESULT RenderScene(RenderPass pass);
 
     void BuildShadowTransform();
+    // The cascades last drawn (BuildShadowTransform), for reusing a far cascade: its light-space box center and radius,
+    // and the light and setup it was drawn with.
+    XMFLOAT3 m_shadowCascadeCenter[RenderData::MaxShadowCascades] = {};
+    float m_shadowCascadeRadius[RenderData::MaxShadowCascades] = {};
+    XMFLOAT3 m_shadowLightDirection = XMFLOAT3(0, 0, 0);
+    UINT m_shadowCascadesDrawn = 0;         // The cascade count they were drawn for; 0 before the first.
+    float m_shadowDistanceDrawn = 0;
+    UINT m_shadowMapDrawn = 0;              // RenderData::shadowMapGeneration of the map they're in (0: none yet).
+    UINT m_shadowFrame = 0;
     void DrawSceneToShadowMap();
 
 public:

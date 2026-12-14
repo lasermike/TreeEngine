@@ -350,6 +350,7 @@ HRESULT RenderPlatform11::InitGameLevelGraphics(UINT maxInstances, bool useShado
     if (useShadowMaps)
     {
         m_renderData->pShadowMap = new ShadowMap(GetD3DDevice(), m_renderData->SMapWidth, m_renderData->SMapHeight);
+        ++m_renderData->shadowMapGeneration;
     }
 
     return S_OK;

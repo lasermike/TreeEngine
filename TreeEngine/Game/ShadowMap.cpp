@@ -167,7 +167,7 @@ ShadowMap::~ShadowMap()
 
 
 #if defined(TREE3D12)
-void ShadowMap::BindDsvAndSetNullRenderTarget(ID3D12GraphicsCommandList* cmdList)
+void ShadowMap::BindDsvAndSetNullRenderTarget(ID3D12GraphicsCommandList* cmdList, const D3D12_RECT* rects, UINT rectCount)
 {
     cmdList->RSSetViewports(1, &mViewport);
     cmdList->RSSetScissorRects(1, &mScissorRect);
@@ -179,7 +179,7 @@ void ShadowMap::BindDsvAndSetNullRenderTarget(ID3D12GraphicsCommandList* cmdList
 
     cmdList->OMSetRenderTargets(0, nullptr, false, &mDepthMapDSV);
     
-    cmdList->ClearDepthStencilView(mDepthMapDSV, D3D12_CLEAR_FLAG_DEPTH, 1.0, 0, 0, nullptr);
+    cmdList->ClearDepthStencilView(mDepthMapDSV, D3D12_CLEAR_FLAG_DEPTH, 1.0, 0, rects ? rectCount : 0, rects);
 }
 
 #else

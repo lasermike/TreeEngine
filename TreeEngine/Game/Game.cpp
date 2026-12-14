@@ -1621,6 +1621,7 @@ HRESULT Game::UpdateDebugUI(ImGuiContext* imGuiContext)
 #endif
         ImGui::Checkbox("Enable shadows", &m_settings.m_shadowsEnabled);
         ImGui::SliderInt("Shadow cascades", &m_settings.m_shadowCascades, 1, RenderData::MaxShadowCascades);
+        ImGui::SliderInt("Far cascade interval", &m_settings.m_shadowFarCascadeInterval, 1, 4);
         ImGui::SliderFloat("Shadow distance", &m_settings.m_shadowDistance, 10.0f, 1000.0f, "%.0f m", ImGuiSliderFlags_Logarithmic);
         ImGui::SliderFloat("Smallest shadow caster (texels)", &m_settings.m_shadowMinCasterTexels, 0.0f, 128.0f, "%.0f");
         ImGui::SliderInt("Far shadow LOD level", &m_settings.m_shadowLayoutLevel, 0, 8);

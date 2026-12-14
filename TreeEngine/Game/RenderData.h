@@ -227,6 +227,13 @@ struct RenderData : SceneRenderSettings
     XMFLOAT4X4          cascadeTransform[MaxShadowCascades];   // World to the cascade's own [0, 1] texture space and depth.
     float               cascadeTexel[MaxShadowCascades] = {};   // A shadow-map texel's width in meters.
     float               cascadeDepthRange[MaxShadowCascades] = {};  // The light-space depth range, in meters.
+    // Which cascades the shadow pass draws this frame (Settings::m_shadowFarCascadeInterval); the others keep last
+    // frame's contents and matrices, so only the drawn ones' quadrants are cleared.
+    bool                shadowCascadeDrawn[MaxShadowCascades] = { true, true, true, true };
+    // Whether the platform clears only the drawn cascades' quadrants (D3D12); without it every cascade is drawn.
+    bool                shadowPartialClear = false;
+    // Counts the shadow maps the platform has made (a new one starts empty, even at an old one's address).
+    UINT                shadowMapGeneration = 0;
     // The scene's bounds (SceneRoot::Update), which shadow casters can't lie outside.
     XMFLOAT3            sceneBoxMin = XMFLOAT3(0, 0, 0);
     XMFLOAT3            sceneBoxMax = XMFLOAT3(0, 0, 0);
